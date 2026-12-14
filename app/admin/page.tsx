@@ -3,6 +3,7 @@ import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import AITab from "./ai";
+import PaymentsTab from "./payments";
 
 export default function Admin() {
   const r = useRouter();
@@ -42,7 +43,7 @@ export default function Admin() {
     <div className="wrap">
       <header><h1>Canteen<span>AI</span> <span className="mu">· {college?.name} admin</span></h1>
         <button onClick={async () => { await supabase.auth.signOut(); r.push("/"); }}>Sign out</button></header>
-      <div className="tabs">{["overview", "ai forecast", "menu", "canteens", "team"].map(t =>
+      <div className="tabs">{["overview", "ai forecast", "payments", "menu", "canteens", "team"].map(t =>
         <button key={t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{t}{t === "team" && reqs.length > 0 ? ` (${reqs.length} new)` : ""}</button>)}</div>
       {err && <div className="err">{err}</div>}{msg && <div className="mu">{msg}</div>}
       {tab === "overview" && ov && <>
@@ -65,6 +66,7 @@ export default function Admin() {
           <tr key={c.name}><td>{c.name}</td><td>{c.orders} orders</td><td>₹{c.revenue}</td></tr>)}</tbody></table></div>
       </>}
       {tab === "ai forecast" && <AITab canteens={canteens} />}
+      {tab === "payments" && college && <PaymentsTab college={college} />}
       {tab === "menu" && <MenuTab canteens={canteens} college={college} />}
       {tab === "canteens" && <CanteenTab canteens={canteens} act={act} college={college} />}
       {tab === "team" && ov && <TeamTab ov={ov} canteens={canteens} act={act} college={college} reqs={reqs} />}
