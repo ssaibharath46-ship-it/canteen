@@ -9,6 +9,7 @@ export default function Admin() {
   const [college, setCollege] = useState<any>(null);
   const [ov, setOv] = useState<any>(null);
   const [canteens, setCanteens] = useState<any[]>([]);
+  const [reqs, setReqs] = useState<any[]>([]);
   const [tab, setTab] = useState("overview");
   const [err, setErr] = useState(""); const [msg, setMsg] = useState("");
 
@@ -17,6 +18,7 @@ export default function Admin() {
     if (error) setErr(error.message); else setOv(data);
     const { data: cs } = await supabase.from("canteens").select("*").eq("college_id", cid).order("name");
     setCanteens(cs || []);
+    const { data: pr } = await supabase.rpc("pending_requests", { p_college: cid }); setReqs(pr || []);
   }, []);
 
   useEffect(() => {
@@ -41,7 +43,7 @@ export default function Admin() {
       <header><h1>Canteen<span>AI</span> <span className="mu">· {college?.name} admin</span></h1>
         <button onClick={async () => { await supabase.auth.signOut(); r.push("/"); }}>Sign out</button></header>
       <div className="tabs">{["overview", "ai forecast", "menu", "canteens", "team"].map(t =>
-        <button key={t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{t}</button>)}</div>
+        <button key={t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{t}{t === "team" && reqs.length > 0 ? ` (${reqs.length} new)` : ""}</button>)}</div>
       {err && <div className="err">{err}</div>}{msg && <div className="mu">{msg}</div>}
       {tab === "overview" && ov && <>
         <div className="stats">
@@ -65,7 +67,7 @@ export default function Admin() {
       {tab === "ai forecast" && <AITab canteens={canteens} />}
       {tab === "menu" && <MenuTab canteens={canteens} college={college} />}
       {tab === "canteens" && <CanteenTab canteens={canteens} act={act} college={college} />}
-      {tab === "team" && ov && <TeamTab ov={ov} canteens={canteens} act={act} college={college} />}
+      {tab === "team" && ov && <TeamTab ov={ov} canteens={canteens} act={act} college={college} reqs={reqs} />}
     </div>
   );
 }
@@ -112,10 +114,17 @@ function CanteenTab({ canteens, act, college }: any) {
     <div className="card"><table><tbody>{canteens.map((c: any) => <tr key={c.id}><td>{c.name}</td><td className="mu">{c.location}</td></tr>)}</tbody></table></div></>);
 }
 
-function TeamTab({ ov, canteens, act, college }: any) {
+function TeamTab({ ov, canteens, act, college, reqs }: any) {
   const [email, setEmail] = useState(""); const [role, setRole] = useState("staff"); const [cid, setCid] = useState("");
   const needs = role === "staff" || role === "manager";
   return (<>
+    {reqs?.length > 0 && <>
+      <h2>Access requests</h2>
+      <div className="card" style={{ marginBottom: 14 }}><table><tbody>{reqs.map((q: any) => <tr key={q.id}>
+        <td>{q.name}</td><td className="mu">{q.email}</td>
+        <td><button className="p" onClick={() => act("decide_join", { p_request: q.id, p_approve: true, p_role: "student" }, "Approved as student")}>Approve student</button>{" "}
+          <button onClick={() => act("decide_join", { p_request: q.id, p_approve: true, p_role: "faculty" }, "Approved as faculty")}>Faculty</button>{" "}
+          <button onClick={() => act("decide_join", { p_request: q.id, p_approve: false }, "Request rejected")}>Reject</button></td></tr>)}</tbody></table></div></>}
     <form className="form" onSubmit={e => { e.preventDefault();
       act("add_member", { p_college: college.id, p_email: email, p_role: role, p_canteen: needs ? (cid || canteens[0]?.id) : null }, "Member added"); setEmail(""); }}>
       <input type="email" placeholder="Member email (must have signed up)" value={email} onChange={e => setEmail(e.target.value)} required style={{ minWidth: 260 }} />
