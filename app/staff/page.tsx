@@ -1,0 +1,76 @@
+"use client";
+import { useEffect, useState, useCallback } from "react";
+import { useRouter } from "next/navigation";
+import { supabase } from "@/lib/supabase";
+
+const NEXT: Record<string, string[]> = {
+  placed: ["accepted", "rejected"], accepted: ["preparing"], preparing: ["ready"], ready: ["completed"],
+};
+function PreparedForm() {
+  const [items, setItems] = useState<any[]>([]); const [vals, setVals] = useState<Record<string, string>>({});
+  const [msg, setMsg] = useState<Record<string, string>>({});
+  useEffect(() => {
+    (async () => {
+      const { data: m } = await supabase.from("memberships").select("canteen_id, role").in("role", ["staff", "manager"]);
+      const cid = m?.[0]?.canteen_id; if (!cid) return;
+      const { data } = await supabase.from("menu_items").select("id,name").eq("canteen_id", cid).order("name"); setItems(data || []);
+    })();
+  }, []);
+  async function save(id: string) {
+    const { data, error } = await supabase.rpc("record_prepared", { p_item: id, p_date: new Date().toLocaleDateString("en-CA"), p_prepared: Number(vals[id]) });
+    setMsg(x => ({ ...x, [id]: error ? error.message : `Sold ${data.sold} · left over ${data.wasted}` }));
+  }
+  if (!items.length) return null;
+  return (<>
+    <h2>End of day: how many did you prepare today?</h2>
+    <div className="card">{items.map(i => <div className="row" key={i.id}><span>{i.name}</span>
+      <span><input type="number" min="0" placeholder="prepared" style={{ width: 100 }} value={vals[i.id] || ""} onChange={e => setVals(v => ({ ...v, [i.id]: e.target.value }))} />
+      {" "}<button disabled={!vals[i.id]} onClick={() => save(i.id)}>Save</button></span>
+      <span className="mu">{msg[i.id]}</span></div>)}
+      <div className="mu">Enter this once, at closing time. The system counts what sold and works out the waste, which makes tomorrow's forecast smarter.</div></div></>);
+}
+
+export default function Staff() {
+  const r = useRouter();
+  const [orders, setOrders] = useState<any[]>([]);
+  const [err, setErr] = useState("");
+
+  const load = useCallback(async () => {
+    const { data } = await supabase.from("orders").select("*, order_items(*), canteens(name)")
+      .in("status", ["placed", "accepted", "preparing", "ready"]).order("created_at");
+    setOrders(data || []);
+  }, []);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => { if (!data.session) r.push("/"); else load(); });
+    const ch = supabase.channel("kitchen").on("postgres_changes", { event: "*", schema: "public", table: "orders" }, load).subscribe();
+    const t = setInterval(load, 15000);
+    return () => { supabase.removeChannel(ch); clearInterval(t); };
+  }, []);
+
+  async function setStatus(id: string, s: string) {
+    setErr("");
+    const { error } = await supabase.rpc("set_order_status", { p_order: id, p_status: s });
+    if (error) setErr(error.message); else load();
+  }
+  return (
+    <div className="wrap">
+      <header><h1>Canteen<span>AI</span> <span className="mu">· Kitchen</span></h1>
+        <button onClick={async () => { await supabase.auth.signOut(); r.push("/"); }}>Sign out</button></header>
+      {err && <div className="err">{err}</div>}
+      {orders.length === 0 && <div className="mu">No active orders. New orders appear here live.</div>}
+      <div className="grid">
+        {orders.map(o => (
+          <div className="card" key={o.id}>
+            <div className="row"><span className="tok">#{o.token_number}</span><span className="badge">{o.status}</span></div>
+            <div className="mu">{o.canteens?.name}</div>
+            {o.order_items?.map((i: any) => <div key={i.id}>{i.item_name} × {i.quantity}</div>)}
+            <div className="row" style={{ marginTop: 10, flexWrap: "wrap" }}>
+              {(NEXT[o.status] || []).map(s => <button key={s} className={s === "rejected" ? "" : "p"} onClick={() => setStatus(o.id, s)}>{s}</button>)}
+            </div>
+          </div>))}
+      </div>
+      <PreparedForm />
+    </div>
+  );
+}
