@@ -30,6 +30,9 @@ function PreparedForm() {
       <div className="mu">Enter this once, at closing time. The system counts what sold and works out the waste, which makes tomorrow's forecast smarter.</div></div></>);
 }
 
+const LABEL: Record<string, string> = {
+  accepted: "Accept", rejected: "Reject", preparing: "Start preparing", ready: "Ready — call token", completed: "Handed over",
+};
 export default function Staff() {
   const r = useRouter();
   const [orders, setOrders] = useState<any[]>([]);
@@ -62,11 +65,11 @@ export default function Staff() {
       <div className="grid">
         {orders.map(o => (
           <div className="card" key={o.id}>
-            <div className="row"><span className="tok">#{o.token_number}</span><span className="badge">{o.status}</span></div>
+            <div className="row"><span className="tok">Token #{o.token_number}</span><span className="badge">{o.payment_status === "paid" ? "PAID" : "pay at counter"} · {o.status}</span></div>
             <div className="mu">{o.canteens?.name}</div>
             {o.order_items?.map((i: any) => <div key={i.id}>{i.item_name} × {i.quantity}</div>)}
             <div className="row" style={{ marginTop: 10, flexWrap: "wrap" }}>
-              {(NEXT[o.status] || []).map(s => <button key={s} className={s === "rejected" ? "" : "p"} onClick={() => setStatus(o.id, s)}>{s}</button>)}
+              {(NEXT[o.status] || []).map(s => <button key={s} className={s === "rejected" ? "" : "p"} onClick={() => setStatus(o.id, s)}>{LABEL[s] || s}</button>)}
             </div>
           </div>))}
       </div>

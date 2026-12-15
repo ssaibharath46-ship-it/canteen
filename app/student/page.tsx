@@ -1,8 +1,12 @@
 "use client";
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 
+const STATUS: Record<string, string> = {
+  awaiting_payment: "Waiting for payment", placed: "Paid · sent to kitchen", accepted: "Accepted", preparing: "Being prepared",
+  ready: "READY — collect now", completed: "Collected", cancelled: "Cancelled", rejected: "Rejected",
+};
 export default function Student() {
   const r = useRouter();
   const [college, setCollege] = useState<any>(null);
@@ -13,10 +17,24 @@ export default function Student() {
   const [orders, setOrders] = useState<any[]>([]);
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
 
+  const seen = useRef<Record<string, string>>({});
+  function alertReady(tok: number) {
+    try {
+      const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+      [0, 0.25, 0.5].forEach(t => { const o = ctx.createOscillator(); o.frequency.value = 880; o.connect(ctx.destination); o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.15); });
+    } catch {}
+    try { if ("Notification" in window && Notification.permission === "granted") new Notification("Your food is ready!", { body: `Token #${tok} - please collect it now.` }); } catch {}
+  }
   const loadOrders = useCallback(async () => {
-    const { data } = await supabase.from("orders").select("*, order_items(*)").order("created_at", { ascending: false }).limit(10);
-    setOrders(data || []);
+    const { data } = await supabase.from("orders").select("*, order_items(*), canteens(name)").order("created_at", { ascending: false }).limit(10);
+    const list = data || [];
+    list.forEach((o: any) => {
+      if (seen.current[o.id] && seen.current[o.id] !== "ready" && o.status === "ready") alertReady(o.token_number);
+      seen.current[o.id] = o.status;
+    });
+    setOrders(list);
   }, []);
+  useEffect(() => { try { if ("Notification" in window && Notification.permission === "default") Notification.requestPermission(); } catch {} }, []);
 
   useEffect(() => {
     (async () => {
@@ -100,11 +118,17 @@ export default function Student() {
           {err && <div className="err">{err}</div>}
           <button className="p" disabled={busy} onClick={checkout}>Place order</button>
         </div>)}
+      {orders.filter(o => o.status === "ready").map(o => (
+        <div className="card" key={"r" + o.id} style={{ marginTop: 16, borderColor: "var(--g)", background: "#0f3326" }}>
+          <div className="tok">🔔 Token #{o.token_number} is READY</div>
+          <div>Please collect your food from <b>{o.canteens?.name}</b>.</div>
+          {o.order_items?.map((i: any) => <div className="mu" key={i.id}>{i.item_name} × {i.quantity}</div>)}
+        </div>))}
       <h2>My orders</h2>
       {orders.length === 0 && <div className="mu">No orders yet.</div>}
       {orders.map(o => (
         <div className="card" key={o.id} style={{ marginBottom: 10 }}>
-          <div className="row"><span className="tok">#{o.token_number}</span><span className="badge">{o.status}</span></div>
+          <div className="row"><span className="tok">{o.token_number ? `#${o.token_number}` : "Token after payment"}</span><span className="badge">{STATUS[o.status] || o.status}</span></div>
           {o.order_items?.map((i: any) => <div className="mu" key={i.id}>{i.item_name} × {i.quantity}</div>)}
           <div className="row"><span className="mu">{new Date(o.created_at).toLocaleString()}</span><b>₹{o.total}</b></div>
           {o.status === "awaiting_payment" && <button className="p" onClick={() => pay(o.id)}>Pay now (order held for 15 min)</button>}
