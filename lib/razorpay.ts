@@ -11,7 +11,10 @@ export async function createRazorpayOrder(amountPaise: number, receipt: string, 
     headers: { Authorization: `Basic ${auth}`, "Content-Type": "application/json" },
     body: JSON.stringify({ amount: amountPaise, currency: "INR", receipt, notes }),
   });
-  if (!res.ok) throw new Error(`Razorpay order failed (${res.status})`);
+  if (!res.ok) {
+    const err: any = new Error(res.status === 401 ? "Razorpay rejected the API keys" : `Razorpay order failed (${res.status})`);
+    err.status = res.status; throw err;
+  }
   return (await res.json()) as { id: string; amount: number };
 }
 

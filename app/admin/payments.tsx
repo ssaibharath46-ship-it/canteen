@@ -8,7 +8,7 @@ export default function PaymentsTab({ college }: { college: any }) {
     supabase.rpc("payments_overview", { p_college: college.id }).then(({ data, error }) => error ? setErr(error.message) : setD(data));
     fetch("/api/payments/status").then(r => r.json()).then(setSt).catch(() => {});
   }, [college.id]);
-  const ready = st?.keys && st?.webhook && st?.serviceRole;
+  const ready = st?.keys && st?.serverSecret;
   const step = (ok: boolean, label: string) => <div className="row"><span>{label}</span><span className="badge" style={ok ? {} : { color: "#fbbf24" }}>{ok ? "Done" : "Pending"}</span></div>;
   return (<>
     {err && <div className="err">{err}</div>}
@@ -16,7 +16,7 @@ export default function PaymentsTab({ college }: { college: any }) {
     <div className="card">
       {step(!!st?.keys, "Razorpay Key ID and Secret added")}
       {step(!!st?.webhook, "Razorpay webhook secret added")}
-      {step(!!st?.serviceRole, "Supabase service key added (server only)")}
+      {step(!!st?.serverSecret, "Payments server secret added")}
       {step(!!d?.payments_enabled, "Online payment switched on for this college (platform admin does this)")}
       <div className="mu" style={{ marginTop: 8 }}>
         {d?.payments_enabled && ready ? "Online payments are live. Students pay when they place an order."

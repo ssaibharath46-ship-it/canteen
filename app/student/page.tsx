@@ -16,6 +16,7 @@ export default function Student() {
   const [cart, setCart] = useState<Record<string, number>>({});
   const [orders, setOrders] = useState<any[]>([]);
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
+  const [payMsg, setPayMsg] = useState("");
 
   const seen = useRef<Record<string, string>>({});
   function alertReady(tok: number) {
@@ -60,25 +61,29 @@ export default function Student() {
   const add = (id: string, d: number) => setCart(c => ({ ...c, [id]: Math.max(0, Math.min(20, (c[id] || 0) + d)) }));
 
   async function pay(orderId: string) {
+    setPayMsg("");
     const { data: sess } = await supabase.auth.getSession();
     const headers = { "Content-Type": "application/json", Authorization: `Bearer ${sess.session?.access_token}` };
     const res = await fetch("/api/payments/create-order", { method: "POST", headers, body: JSON.stringify({ orderId }) });
-    const j = await res.json();
-    if (!res.ok) { setErr(j.error || "Could not start payment"); return; }
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) { setPayMsg(j.error || "Could not start payment"); return; }
     await new Promise<void>((ok, bad) => {
       if ((window as any).Razorpay) return ok();
       const sc = document.createElement("script"); sc.src = "https://checkout.razorpay.com/v1/checkout.js";
       sc.onload = () => ok(); sc.onerror = () => bad(); document.body.appendChild(sc);
-    }).catch(() => setErr("Could not load payment window"));
+    }).catch(() => setPayMsg("Could not load the payment window. Check your connection."));
     if (!(window as any).Razorpay) return;
     const rz = new (window as any).Razorpay({
       key: j.keyId, amount: j.amount, currency: "INR", order_id: j.razorpayOrderId, name: "CanteenAI",
       handler: async (resp: any) => {
-        await fetch("/api/payments/verify", { method: "POST", headers, body: JSON.stringify(resp) });
+        const v = await fetch("/api/payments/verify", { method: "POST", headers, body: JSON.stringify(resp) });
+        if (!v.ok) { const e = await v.json().catch(() => ({})); setPayMsg(e.error || "Payment could not be verified. If money was deducted, contact the canteen."); }
         loadOrders();
       },
+      modal: { ondismiss: () => setPayMsg("Payment cancelled. Your order is held for 15 minutes. Tap Pay now to try again.") },
       theme: { color: "#10b981" },
     });
+    rz.on("payment.failed", (r: any) => setPayMsg(`Payment failed: ${r?.error?.description || "please try again"}`));
     rz.open();
   }
 
@@ -124,6 +129,7 @@ export default function Student() {
           <div>Please collect your food from <b>{o.canteens?.name}</b>.</div>
           {o.order_items?.map((i: any) => <div className="mu" key={i.id}>{i.item_name} × {i.quantity}</div>)}
         </div>))}
+      {payMsg && <div className="err" style={{ marginTop: 12 }}>{payMsg}</div>}
       <h2>My orders</h2>
       {orders.length === 0 && <div className="mu">No orders yet.</div>}
       {orders.map(o => (
