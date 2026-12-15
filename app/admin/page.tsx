@@ -44,7 +44,7 @@ export default function Admin() {
       <header><h1>Canteen<span>AI</span> <span className="mu">· {college?.name} admin</span></h1>
         <button onClick={async () => { await supabase.auth.signOut(); r.push("/"); }}>Sign out</button></header>
       <div className="tabs">{["overview", "ai forecast", "payments", "menu", "canteens", "team"].map(t =>
-        <button key={t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{t}{t === "team" && reqs.length > 0 ? ` (${reqs.length} new)` : ""}</button>)}</div>
+        <button key={t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{t}</button>)}</div>
       {err && <div className="err">{err}</div>}{msg && <div className="mu">{msg}</div>}
       {tab === "overview" && ov && <>
         <div className="stats">
@@ -120,20 +120,13 @@ function TeamTab({ ov, canteens, act, college, reqs }: any) {
   const [email, setEmail] = useState(""); const [role, setRole] = useState("staff"); const [cid, setCid] = useState("");
   const needs = role === "staff" || role === "manager";
   return (<>
-    {reqs?.length > 0 && <>
-      <h2>Access requests</h2>
-      <div className="card" style={{ marginBottom: 14 }}><table><tbody>{reqs.map((q: any) => <tr key={q.id}>
-        <td>{q.name}</td><td className="mu">{q.email}</td>
-        <td><button className="p" onClick={() => act("decide_join", { p_request: q.id, p_approve: true, p_role: "student" }, "Approved as student")}>Approve student</button>{" "}
-          <button onClick={() => act("decide_join", { p_request: q.id, p_approve: true, p_role: "faculty" }, "Approved as faculty")}>Faculty</button>{" "}
-          <button onClick={() => act("decide_join", { p_request: q.id, p_approve: false }, "Request rejected")}>Reject</button></td></tr>)}</tbody></table></div></>}
     <form className="form" onSubmit={e => { e.preventDefault();
       act("add_member", { p_college: college.id, p_email: email, p_role: role, p_canteen: needs ? (cid || canteens[0]?.id) : null }, "Member added"); setEmail(""); }}>
       <input type="email" placeholder="Member email (must have signed up)" value={email} onChange={e => setEmail(e.target.value)} required style={{ minWidth: 260 }} />
       <select value={role} onChange={e => setRole(e.target.value)}>{["student", "faculty", "staff", "manager", "college_admin"].map(x => <option key={x}>{x}</option>)}</select>
       {needs && <select value={cid || canteens[0]?.id} onChange={e => setCid(e.target.value)}>{canteens.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}
       <button className="p">Add</button></form>
-    <div className="card"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Canteen</th><th /></tr></thead><tbody>
-      {ov.members.map((m: any) => <tr key={m.id}><td>{m.name}</td><td>{m.email}</td><td><span className="badge">{m.role}</span></td><td>{m.canteen}</td>
+    <div className="card"><table><thead><tr><th>Name</th><th>Email</th><th>Student ID</th><th>Role</th><th>Canteen</th><th /></tr></thead><tbody>
+      {ov.members.map((m: any) => <tr key={m.id}><td>{m.name}</td><td>{m.email}</td><td>{m.student_id || "—"}</td><td><span className="badge">{m.role}</span></td><td>{m.canteen}</td>
         <td><button onClick={() => act("remove_member", { p_membership: m.id }, "Member removed")}>Remove</button></td></tr>)}</tbody></table></div></>);
 }

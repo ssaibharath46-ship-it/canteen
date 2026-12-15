@@ -67,6 +67,7 @@ export default function Staff() {
           <div className="card" key={o.id}>
             <div className="row"><span className="tok">Token #{o.token_number}</span><span className="badge">{o.payment_status === "paid" ? "PAID" : "pay at counter"} · {o.status}</span></div>
             <div className="mu">{o.canteens?.name}</div>
+            <div><b>{o.student_name}</b> <span className="mu">· ID {o.student_id || "—"}</span></div>
             {o.order_items?.map((i: any) => <div key={i.id}>{i.item_name} × {i.quantity}</div>)}
             <div className="row" style={{ marginTop: 10, flexWrap: "wrap" }}>
               {(NEXT[o.status] || []).map(s => <button key={s} className={s === "rejected" ? "" : "p"} onClick={() => setStatus(o.id, s)}>{LABEL[s] || s}</button>)}
