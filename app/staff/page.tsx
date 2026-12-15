@@ -2,6 +2,8 @@
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import MenuManager from "@/components/MenuManager";
+import AITab from "@/components/AITab";
 
 const NEXT: Record<string, string[]> = {
   placed: ["accepted", "rejected"], accepted: ["preparing"], preparing: ["ready"], ready: ["completed"],
@@ -37,6 +39,12 @@ export default function Staff() {
   const r = useRouter();
   const [orders, setOrders] = useState<any[]>([]);
   const [err, setErr] = useState("");
+  const [tab, setTab] = useState("orders"); const [mine, setMine] = useState<any>(null);
+  useEffect(() => {
+    supabase.from("memberships").select("canteen_id, college_id, canteens(name), colleges(name)").in("role", ["staff", "manager"]).then(({ data }) => {
+      const m: any = data?.[0]; if (m) setMine({ id: m.canteen_id, college_id: m.college_id, name: m.canteens?.name, college: m.colleges?.name });
+    });
+  }, []);
 
   const load = useCallback(async () => {
     const { data } = await supabase.from("orders").select("*, order_items(*), canteens(name)")
@@ -58,9 +66,14 @@ export default function Staff() {
   }
   return (
     <div className="wrap">
-      <header><h1>Canteen<span>AI</span> <span className="mu">· Kitchen</span></h1>
+      <header><h1>Canteen<span>AI</span> <span className="mu">· {mine?.name || "Kitchen"}{mine?.college ? ` · ${mine.college}` : ""}</span></h1>
         <button onClick={async () => { await supabase.auth.signOut(); r.push("/"); }}>Sign out</button></header>
+      <div className="tabs">{[["orders", "Orders"], ["menu", "Menu"], ["ai", "AI forecast"]].map(([k, l]) =>
+        <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</div>
       {err && <div className="err">{err}</div>}
+      {tab === "menu" && mine && <MenuManager canteen={mine} />}
+      {tab === "ai" && mine && <AITab canteens={[{ id: mine.id, name: mine.name }]} />}
+      {tab === "orders" && <>
       {orders.length === 0 && <div className="mu">No active orders. New orders appear here live.</div>}
       <div className="grid">
         {orders.map(o => (
@@ -75,6 +88,7 @@ export default function Staff() {
           </div>))}
       </div>
       <PreparedForm />
+      </>}
     </div>
   );
 }

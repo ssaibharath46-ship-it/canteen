@@ -3,46 +3,62 @@ import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 
-export default function Super() {
-  const r = useRouter();
-  const [ov, setOv] = useState<any>(null);
-  const [name, setName] = useState(""); const [slug, setSlug] = useState(""); const [email, setEmail] = useState("");
-  const [err, setErr] = useState(""); const [msg, setMsg] = useState("");
+const genPass = () => {
+  const a = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"; const v = new Uint32Array(10); crypto.getRandomValues(v);
+  return Array.from(v, x => a[x % a.length]).join("");
+};
 
-  const load = useCallback(async () => {
-    const { data, error } = await supabase.rpc("platform_overview");
-    if (error) { setErr(error.message); return; } setOv(data);
+export default function MainAdmin() {
+  const r = useRouter();
+  const [ov, setOv] = useState<any>(null); const [sel, setSel] = useState<string>(""); const [d, setD] = useState<any>(null);
+  const [st, setSt] = useState<any>(null); const [err, setErr] = useState(""); const [msg, setMsg] = useState("");
+  const [creds, setCreds] = useState<any>(null);
+  const [name, setName] = useState(""); const [slug, setSlug] = useState(""); const [dom, setDom] = useState("");
+
+  const loadOv = useCallback(async () => {
+    const { data, error } = await supabase.rpc("platform_overview"); if (error) setErr(error.message); else setOv(data);
+  }, []);
+  const loadD = useCallback(async (id: string) => {
+    const { data, error } = await supabase.rpc("admin_college_detail", { p_college: id }); if (error) setErr(error.message); else setD(data);
   }, []);
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data }) => {
       if (!data.session) return r.push("/");
-      const { data: ok } = await supabase.rpc("is_platform_admin");
-      if (!ok) return r.push("/"); load();
+      const { data: ok } = await supabase.rpc("is_platform_admin"); if (!ok) return r.push("/");
+      loadOv();
     });
+    fetch("/api/payments/status").then(x => x.json()).then(setSt).catch(() => {});
   }, []);
+  useEffect(() => { if (sel) loadD(sel); else setD(null); }, [sel]);
 
-  async function create(e: React.FormEvent) {
-    e.preventDefault(); setErr(""); setMsg("");
-    const { error } = await supabase.rpc("create_college", { p_name: name, p_slug: slug, p_admin_email: email });
-    if (error) return setErr(error.message);
-    setMsg("College created"); setName(""); setSlug(""); setEmail(""); load();
+  async function run(fn: string, args: any, ok: string, after?: () => void) {
+    setErr(""); setMsg("");
+    const { data, error } = await supabase.rpc(fn, args);
+    if (error) { setErr(error.message); return null; }
+    setMsg(ok); loadOv(); if (sel) loadD(sel); after?.(); return data;
   }
-  async function togglePay(c: any) {
-    setErr("");
-    const { error } = await supabase.rpc("set_payments_enabled", { p_college: c.id, p_enabled: !c.payments_enabled });
-    if (error) setErr(error.message); else load();
+  async function createCollege(e: React.FormEvent) {
+    e.preventDefault();
+    const id = await run("create_college", { p_name: name, p_slug: slug, p_admin_email: null }, "College created");
+    if (id && dom.trim()) await supabase.rpc("admin_set_email_domain", { p_college: id, p_domain: dom });
+    if (id) { setName(""); setSlug(""); setDom(""); loadOv(); }
   }
-  async function toggle(c: any) {
-    setErr("");
-    const { error } = await supabase.rpc("set_college_status", { p_college: c.id, p_status: c.status === "active" ? "suspended" : "active" });
-    if (error) setErr(error.message); else load();
-  }
+  const ready = st?.keys && st?.serverSecret;
+
   return (
     <div className="wrap">
-      <header><h1>Canteen<span>AI</span> <span className="mu">· Platform admin</span></h1>
+      <header><h1>Canteen<span>AI</span> <span className="mu">· Main admin</span></h1>
         <button onClick={async () => { await supabase.auth.signOut(); r.push("/"); }}>Sign out</button></header>
       {err && <div className="err">{err}</div>}{msg && <div className="mu">{msg}</div>}
-      {ov && <>
+      {creds && <div className="card" style={{ borderColor: "var(--g)", marginBottom: 14 }}>
+        <b>Login created. Give these to the canteen head:</b>
+        <div className="mu" style={{ margin: "6px 0" }}>{creds.college} · {creds.canteen}</div>
+        <pre style={{ margin: 0, whiteSpace: "pre-wrap" }}>{`Website: ${window.location.origin}\nEmail: ${creds.email}\nPassword: ${creds.password}`}</pre>
+        <div className="row"><button onClick={() => navigator.clipboard.writeText(`Website: ${window.location.origin}\nEmail: ${creds.email}\nPassword: ${creds.password}`)}>Copy</button>
+          <button onClick={() => setCreds(null)}>Done</button></div>
+        <div className="mu">The password is shown only now. You can reset it later if it's lost.</div></div>}
+
+      {!sel && ov && <>
         <div className="stats">
           <div className="card stat"><span className="mu">Colleges</span><b>{ov.colleges.length}</b></div>
           <div className="card stat"><span className="mu">Users</span><b>{ov.total_users}</b></div>
@@ -50,20 +66,87 @@ export default function Super() {
           <div className="card stat"><span className="mu">Revenue</span><b>₹{ov.total_revenue}</b></div>
         </div>
         <h2>Colleges</h2>
-        <div className="card"><table><thead><tr><th>College</th><th>Canteens</th><th>Members</th><th>Orders</th><th>Revenue</th><th>Status</th><th>Payments</th><th /></tr></thead><tbody>
-          {ov.colleges.map((c: any) => <tr key={c.id}><td><b>{c.name}</b> <span className="mu">/{c.slug}</span></td>
-            <td>{c.canteens}</td><td>{c.members}</td><td>{c.orders}</td><td>₹{c.revenue}</td>
-            <td><span className="badge">{c.status}</span></td>
-            <td><button onClick={() => togglePay(c)}>{c.payments_enabled ? "On" : "Off"}</button></td>
-            <td><button onClick={() => toggle(c)}>{c.status === "active" ? "Suspend" : "Reactivate"}</button></td></tr>)}</tbody></table></div>
+        <div className="card" style={{ overflowX: "auto" }}><table><thead><tr><th>College</th><th>Canteens</th><th>Users</th><th>Orders</th><th>Revenue</th><th>Status</th><th /></tr></thead><tbody>
+          {ov.colleges.map((c: any) => <tr key={c.id}><td><b>{c.name}</b></td><td>{c.canteens}</td><td>{c.members}</td><td>{c.orders}</td><td>₹{c.revenue}</td>
+            <td><span className="badge">{c.status}</span></td><td><button className="p" onClick={() => setSel(c.id)}>Manage</button></td></tr>)}</tbody></table></div>
+        <h2>Add a college</h2>
+        <form className="form card" onSubmit={createCollege}>
+          <input placeholder="College name" value={name} onChange={e => setName(e.target.value)} required />
+          <input placeholder="short code (e.g. anits)" value={slug} onChange={e => setSlug(e.target.value.toLowerCase())} required pattern="[a-z0-9-]{2,40}" />
+          <input placeholder="College email ending (optional, e.g. anits.edu.in)" value={dom} onChange={e => setDom(e.target.value)} style={{ minWidth: 280 }} />
+          <button className="p">Add college</button>
+        </form>
+        <div className="mu">If you set an email ending, only students with that email can sign up to the college.</div>
       </>}
-      <h2>Onboard a college</h2>
-      <form className="form card" onSubmit={create}>
-        <input placeholder="College name" value={name} onChange={e => setName(e.target.value)} required />
-        <input placeholder="slug (e.g. anits)" value={slug} onChange={e => setSlug(e.target.value.toLowerCase())} required pattern="[a-z0-9-]{2,40}" />
-        <input type="email" placeholder="College admin email (must have signed up)" value={email} onChange={e => setEmail(e.target.value)} style={{ minWidth: 260 }} />
-        <button className="p">Create college</button>
-      </form>
+
+      {sel && d && <>
+        <p><button onClick={() => setSel("")}>← All colleges</button></p>
+        <h2 style={{ marginTop: 0 }}>{d.name} <span className="badge">{d.status}</span></h2>
+        <div className="stats">
+          <div className="card stat"><span className="mu">Students</span><b>{d.students}</b></div>
+          <div className="card stat"><span className="mu">Canteens</span><b>{d.canteens.length}</b></div>
+          <div className="card stat"><span className="mu">Paid online</span><b>₹{d.paid_total}</b></div>
+        </div>
+
+        <h2>College settings</h2>
+        <div className="card">
+          <EmailDomain value={d.email_domain} onSave={v => run("admin_set_email_domain", { p_college: sel, p_domain: v }, "Email ending saved")} />
+          <div className="row"><span>Online payment (Razorpay)</span>
+            <button onClick={() => run("set_payments_enabled", { p_college: sel, p_enabled: !d.payments_enabled }, "Payment setting changed")}>{d.payments_enabled ? "On" : "Off"}</button></div>
+          <div className="mu">{ready ? "Razorpay is connected." : "Razorpay is not fully set up yet. Don't switch payments on until it is."}
+            {d.awaiting_count > 0 ? ` ${d.awaiting_count} order(s) waiting for payment.` : ""}</div>
+          <div className="row"><span>College access</span>
+            <button onClick={() => run("set_college_status", { p_college: sel, p_status: d.status === "active" ? "suspended" : "active" }, "College status changed")}>{d.status === "active" ? "Suspend" : "Reactivate"}</button></div>
+        </div>
+
+        <h2>Canteens</h2>
+        {d.canteens.length === 0 && <div className="card mu">No canteens yet. Add the first one below.</div>}
+        {d.canteens.map((k: any) => <Canteen key={k.id} k={k} college={d.name}
+          onCreate={async (email, pw, nm) => { const id = await run("admin_create_canteen_account", { p_canteen: k.id, p_email: email, p_password: pw, p_name: nm }, "Canteen login created");
+            if (id) setCreds({ college: d.name, canteen: k.name, email: email.trim().toLowerCase(), password: pw }); return !!id; }}
+          onReset={async (uid, email) => { const pw = genPass(); const ok = await run("admin_reset_canteen_password", { p_user: uid, p_password: pw }, "Password reset");
+            if (ok !== null) setCreds({ college: d.name, canteen: k.name, email, password: pw }); }}
+          onRemove={uid => { if (confirm("Remove this canteen login? They will no longer be able to sign in.")) run("admin_remove_canteen_account", { p_user: uid }, "Login removed"); }}
+          onToggle={() => run("admin_set_canteen_active", { p_canteen: k.id, p_active: !k.is_active }, "Canteen updated")} />)}
+        <AddCanteen onAdd={(n, l) => run("admin_create_canteen", { p_college: sel, p_name: n, p_location: l }, "Canteen added")} />
+      </>}
+    </div>
+  );
+}
+
+function EmailDomain({ value, onSave }: { value: string | null; onSave: (v: string) => void }) {
+  const [v, setV] = useState(value || "");
+  return <div className="form"><input placeholder="Student email ending, e.g. college.edu.in" value={v} onChange={e => setV(e.target.value)} style={{ minWidth: 260 }} />
+    <button onClick={() => onSave(v)}>Save email ending</button></div>;
+}
+
+function AddCanteen({ onAdd }: { onAdd: (n: string, l: string) => void }) {
+  const [n, setN] = useState(""); const [l, setL] = useState("");
+  return <><h2>Add a canteen</h2><form className="form card" onSubmit={e => { e.preventDefault(); onAdd(n, l); setN(""); setL(""); }}>
+    <input placeholder="Canteen name" value={n} onChange={e => setN(e.target.value)} required />
+    <input placeholder="Location (optional)" value={l} onChange={e => setL(e.target.value)} />
+    <button className="p">Add canteen</button></form></>;
+}
+
+function Canteen({ k, college, onCreate, onReset, onRemove, onToggle }: any) {
+  const [email, setEmail] = useState(""); const [pw, setPw] = useState(""); const [nm, setNm] = useState(""); const [open, setOpen] = useState(false);
+  return (
+    <div className="card" style={{ marginBottom: 12 }}>
+      <div className="row"><span><b>{k.name}</b> <span className="mu">{k.location}</span></span>
+        <span className="mu">{k.orders} orders · ₹{k.revenue}</span></div>
+      <div className="row"><span className="badge" style={k.is_active ? {} : { color: "#fbbf24" }}>{k.is_active ? "Open" : "Hidden from students"}</span>
+        <button onClick={onToggle}>{k.is_active ? "Hide" : "Show"}</button></div>
+      <h2 style={{ margin: "12px 0 6px" }}>Logins for this canteen</h2>
+      {k.accounts.length === 0 && <div className="mu">No login yet. Create one and give it to the canteen head.</div>}
+      {k.accounts.map((a: any) => <div className="row" key={a.user_id}><span>{a.email}</span>
+        <span><button onClick={() => onReset(a.user_id, a.email)}>New password</button> <button onClick={() => onRemove(a.user_id)}>Remove</button></span></div>)}
+      {!open ? <button className="p" onClick={() => { setOpen(true); setPw(genPass()); }}>Create canteen login</button> :
+        <form className="form" onSubmit={async e => { e.preventDefault(); if (await onCreate(email, pw, nm)) { setOpen(false); setEmail(""); setNm(""); } }}>
+          <input type="email" placeholder="Canteen head's email" value={email} onChange={e => setEmail(e.target.value)} required />
+          <input placeholder="Name (optional)" value={nm} onChange={e => setNm(e.target.value)} />
+          <input value={pw} onChange={e => setPw(e.target.value)} minLength={8} required style={{ width: 150 }} />
+          <button type="button" onClick={() => setPw(genPass())}>New random</button>
+          <button className="p">Create</button> <button type="button" onClick={() => setOpen(false)}>Cancel</button></form>}
     </div>
   );
 }

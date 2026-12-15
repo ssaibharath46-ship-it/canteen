@@ -21,7 +21,7 @@ export default function Login() {
     const { data } = await supabase.from("memberships").select("role");
     if (!data || data.length === 0) { setNeedJoin(true); return; }
     const roles = data.map(m => m.role);
-    r.push(roles.includes("college_admin") ? "/admin" : roles.some(x => x === "staff" || x === "manager") ? "/staff" : "/student");
+    r.push(roles.some(x => x === "staff" || x === "manager") ? "/staff" : "/student");
   }
   useEffect(() => { supabase.auth.getSession().then(({ data }) => { if (data.session) route(); }); }, []);
 
