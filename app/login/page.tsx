@@ -46,7 +46,7 @@ export default function Login() {
   return (
     <div className="wrap" style={{ maxWidth: 420, paddingTop: 60 }}>
       <h1>Canteen<span>AI</span></h1>
-      <p className="mu">Smart Food. Zero Queues. Less Waste.</p>
+      <p className="mu">Smart Food. Zero Queues.</p>
       <form className="card" onSubmit={submit} style={{ display: "grid", gap: 10 }}>
         <h2 style={{ margin: 0 }}>{mode === "in" ? "Sign in" : "Student sign up"}</h2>
         {mode === "up" && <>
