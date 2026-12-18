@@ -28,8 +28,8 @@ export default function MainAdmin() {
   }, []);
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data }) => {
-      if (!data.session) return r.push("/");
-      const { data: ok } = await supabase.rpc("is_platform_admin"); if (!ok) return r.push("/");
+      if (!data.session) return r.push("/login");
+      const { data: ok } = await supabase.rpc("is_platform_admin"); if (!ok) return r.push("/login");
       loadOv();
     });
     fetch("/api/payments/status").then(x => x.json()).then(setSt).catch(() => {});
@@ -61,7 +61,7 @@ export default function MainAdmin() {
   return (
     <div className="wrap">
       <header><h1>Canteen<span>AI</span> <span className="mu">· Main admin</span></h1>
-        <button onClick={async () => { await supabase.auth.signOut(); r.push("/"); }}>Sign out</button></header>
+        <button onClick={async () => { await supabase.auth.signOut(); r.push("/login"); }}>Sign out</button></header>
       {err && <div className="err">{err}</div>}{msg && <div className="mu">{msg}</div>}
       {creds && <div className="card" style={{ borderColor: "var(--g)", marginBottom: 14 }}>
         <b>Login created. Give these to the canteen head:</b>

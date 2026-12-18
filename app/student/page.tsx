@@ -40,7 +40,7 @@ export default function Student() {
   useEffect(() => {
     (async () => {
       const { data: s } = await supabase.auth.getSession();
-      if (!s.session) return r.push("/");
+      if (!s.session) return r.push("/login");
       const { data: c } = await supabase.from("colleges").select("*").limit(1);
       setCollege(c?.[0]);
       const { data: cs } = await supabase.from("canteens").select("*").eq("is_active", true);
@@ -101,7 +101,7 @@ export default function Student() {
     <div className="wrap">
       <header>
         <h1>Canteen<span>AI</span> <span className="mu">· {college?.name}</span></h1>
-        <button onClick={async () => { await supabase.auth.signOut(); r.push("/"); }}>Sign out</button>
+        <button onClick={async () => { await supabase.auth.signOut(); r.push("/login"); }}>Sign out</button>
       </header>
       <select value={canteen} onChange={e => setCanteen(e.target.value)}>
         {canteens.map(c => <option key={c.id} value={c.id}>{c.name} — {c.location}</option>)}

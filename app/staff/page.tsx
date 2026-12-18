@@ -53,7 +53,7 @@ export default function Staff() {
   }, []);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => { if (!data.session) r.push("/"); else load(); });
+    supabase.auth.getSession().then(({ data }) => { if (!data.session) r.push("/login"); else load(); });
     const ch = supabase.channel("kitchen").on("postgres_changes", { event: "*", schema: "public", table: "orders" }, load).subscribe();
     const t = setInterval(load, 15000);
     return () => { supabase.removeChannel(ch); clearInterval(t); };
@@ -67,7 +67,7 @@ export default function Staff() {
   return (
     <div className="wrap">
       <header><h1>Canteen<span>AI</span> <span className="mu">· {mine?.name || "Kitchen"}{mine?.college ? ` · ${mine.college}` : ""}</span></h1>
-        <button onClick={async () => { await supabase.auth.signOut(); r.push("/"); }}>Sign out</button></header>
+        <button onClick={async () => { await supabase.auth.signOut(); r.push("/login"); }}>Sign out</button></header>
       <div className="tabs">{[["orders", "Orders"], ["menu", "Menu"], ["ai", "AI forecast"]].map(([k, l]) =>
         <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</div>
       {err && <div className="err">{err}</div>}
