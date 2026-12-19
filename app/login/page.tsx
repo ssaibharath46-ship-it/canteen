@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 
 export default function Login() {
@@ -44,24 +45,37 @@ export default function Login() {
   if (needJoin) return <JoinCollege colleges={colleges} onSignOut={async () => { await supabase.auth.signOut(); setNeedJoin(false); }} onJoined={route} />;
   const picked = colleges.find(c => c.id === college);
   return (
-    <div className="wrap" style={{ maxWidth: 420, paddingTop: 60 }}>
-      <h1>Canteen<span>AI</span></h1>
-      <p className="mu">Smart Food. Zero Queues.</p>
-      <form className="card" onSubmit={submit} style={{ display: "grid", gap: 10 }}>
-        <h2 style={{ margin: 0 }}>{mode === "in" ? "Sign in" : "Student sign up"}</h2>
-        {mode === "up" && <>
-          <select value={college} onChange={e => setCollege(e.target.value)} required>
-            {colleges.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
-          <input placeholder="Full name" value={name} onChange={e => setName(e.target.value)} required />
-        </>}
-        <input type="email" placeholder={mode === "up" ? "College email ID" : "Email"} value={email} onChange={e => setEmail(e.target.value)} required />
-        {mode === "up" && picked?.email_domain && <div className="mu" style={{ marginTop: -4 }}>Use your email ending @{picked.email_domain}</div>}
-        {mode === "up" && <input placeholder="Student ID number" value={sid} onChange={e => setSid(e.target.value)} required />}
-        <input type="password" placeholder="Password" value={pw} onChange={e => setPw(e.target.value)} required minLength={6} />
-        {err && <div className="err">{err}</div>}
-        <button className="p" disabled={busy}>{mode === "in" ? "Sign in" : "Create account"}</button>
-        <button type="button" onClick={() => { setMode(mode === "in" ? "up" : "in"); setErr(""); }}>{mode === "in" ? "New student? Sign up" : "Have an account? Sign in"}</button>
-      </form>
+    <div className="auth">
+      <div className="aurora" aria-hidden="true"><i /><i /><i /><i /></div>
+      <section className="rise">
+        <div className="brandline">Canteen<span>AI</span></div>
+        <h1 className="hero grad">Order. Pay.<br />Collect.</h1>
+        <p className="lead">Pre-order your college canteen food, pay online and pick it up with a token number. Skip the queue.</p>
+        <ul className="perks">
+          <li>Order from your phone in seconds</li>
+          <li>Secure online payment</li>
+          <li>Live order status and a ready alert for your token</li>
+        </ul>
+      </section>
+      <div className="rise" style={{ animationDelay: ".12s" }}>
+        <form className="glass" onSubmit={submit} style={{ display: "grid", gap: 12 }}>
+          <h2>{mode === "in" ? "Welcome back" : "Create your student account"}</h2>
+          <div className="mu" style={{ marginTop: -6 }}>{mode === "in" ? "Sign in to order your food." : "Choose your college and sign up with your college email."}</div>
+          {mode === "up" && <>
+            <select value={college} onChange={e => setCollege(e.target.value)} required>
+              {colleges.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+            <input placeholder="Full name" value={name} onChange={e => setName(e.target.value)} required />
+          </>}
+          <input type="email" placeholder={mode === "up" ? "College email ID" : "Email"} value={email} onChange={e => setEmail(e.target.value)} required />
+          {mode === "up" && picked?.email_domain && <div className="mu" style={{ marginTop: -6 }}>Use your email ending @{picked.email_domain}</div>}
+          {mode === "up" && <input placeholder="Student ID number" value={sid} onChange={e => setSid(e.target.value)} required />}
+          <input type="password" placeholder="Password" value={pw} onChange={e => setPw(e.target.value)} required minLength={6} />
+          {err && <div className="err">{err}</div>}
+          <button className="p" disabled={busy} style={{ minHeight: 48 }}>{busy ? "Please wait…" : mode === "in" ? "Sign in" : "Create account"}</button>
+          <button type="button" onClick={() => { setMode(mode === "in" ? "up" : "in"); setErr(""); }}>{mode === "in" ? "New student? Sign up" : "Have an account? Sign in"}</button>
+        </form>
+        <Link href="/" className="backlink">← Back to home</Link>
+      </div>
     </div>
   );
 }
@@ -75,16 +89,20 @@ function JoinCollege({ colleges, onSignOut, onJoined }: { colleges: any[]; onSig
     setBusy(false); if (error) setErr(error.message); else onJoined();
   }
   return (
-    <div className="wrap" style={{ maxWidth: 460, paddingTop: 60 }}>
-      <h1>Canteen<span>AI</span></h1>
-      <p className="mu">Choose your college and enter your student ID to start ordering.</p>
-      <form className="card" onSubmit={join} style={{ display: "grid", gap: 10 }}>
-        <select value={pick} onChange={e => setPick(e.target.value)}>{colleges.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
-        <input placeholder="Student ID number" value={sid} onChange={e => setSid(e.target.value)} required />
-        {err && <div className="err">{err}</div>}
-        <button className="p" disabled={busy || !pick}>Join college</button>
-      </form>
-      <p><button onClick={onSignOut}>Sign out</button></p>
+    <div className="auth" style={{ gridTemplateColumns: "1fr", maxWidth: 480 }}>
+      <div className="aurora" aria-hidden="true"><i /><i /><i /><i /></div>
+      <div className="rise">
+        <div className="brandline" style={{ marginBottom: 16 }}>Canteen<span>AI</span></div>
+        <form className="glass" onSubmit={join} style={{ display: "grid", gap: 12 }}>
+          <h2>Join your college</h2>
+          <div className="mu" style={{ marginTop: -6 }}>Choose your college and enter your student ID to start ordering.</div>
+          <select value={pick} onChange={e => setPick(e.target.value)}>{colleges.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+          <input placeholder="Student ID number" value={sid} onChange={e => setSid(e.target.value)} required />
+          {err && <div className="err">{err}</div>}
+          <button className="p" disabled={busy || !pick} style={{ minHeight: 48 }}>Join college</button>
+        </form>
+        <p><button onClick={onSignOut}>Sign out</button></p>
+      </div>
     </div>
   );
 }

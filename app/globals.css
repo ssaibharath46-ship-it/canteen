@@ -54,3 +54,31 @@ button.step{min-height:38px;width:38px;padding:0;border-radius:50%;font-size:18p
   table{display:block;overflow-x:auto;white-space:nowrap}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ===== Aurora login ===== */
+.aurora{position:fixed;inset:0;overflow:hidden;z-index:-1;background:#040806}
+.aurora i{position:absolute;width:62vmax;height:62vmax;border-radius:50%;filter:blur(95px);opacity:.5;mix-blend-mode:screen;animation:drift 20s ease-in-out infinite alternate;will-change:transform}
+.aurora i:nth-child(1){background:#10b981;top:-30%;left:-18%}
+.aurora i:nth-child(2){background:#06b6d4;top:-18%;right:-28%;animation-duration:25s;animation-delay:-7s}
+.aurora i:nth-child(3){background:#6366f1;bottom:-38%;left:12%;opacity:.38;animation-duration:28s;animation-delay:-13s}
+.aurora i:nth-child(4){background:#a3e635;bottom:-34%;right:-12%;opacity:.22;animation-duration:32s;animation-delay:-4s}
+.aurora::after{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:56px 56px;-webkit-mask-image:radial-gradient(ellipse at 50% 40%,#000 15%,transparent 70%);mask-image:radial-gradient(ellipse at 50% 40%,#000 15%,transparent 70%)}
+@keyframes drift{0%{transform:translate3d(0,0,0) scale(1) rotate(0)}50%{transform:translate3d(9vmax,5vmax,0) scale(1.18) rotate(20deg)}100%{transform:translate3d(-7vmax,9vmax,0) scale(.94) rotate(-14deg)}}
+.auth{min-height:100vh;display:grid;grid-template-columns:1.1fr 1fr;gap:56px;align-items:center;max-width:1040px;margin:0 auto;padding:40px 24px}
+.glass{background:rgba(10,20,16,.55);-webkit-backdrop-filter:blur(24px) saturate(150%);backdrop-filter:blur(24px) saturate(150%);border:1px solid rgba(255,255,255,.11);border-radius:26px;padding:30px;box-shadow:0 30px 90px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.09)}
+.glass input,.glass select{background:rgba(6,12,9,.6)}
+.brandline{font-size:20px;font-weight:700;letter-spacing:-.02em}.brandline span{color:var(--g)}
+.hero{font-size:clamp(36px,5.2vw,56px)!important;line-height:1.05;margin:18px 0 14px!important;letter-spacing:-.03em}
+.grad{background:linear-gradient(90deg,#6ee7b7,#22d3ee,#a5b4fc,#6ee7b7);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 7s linear infinite}
+.grad span{color:inherit}
+@keyframes shine{to{background-position:220% 0}}
+.lead{color:#b6d3c6;font-size:17px;max-width:440px;margin:0 0 22px}
+.perks{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.perks li{display:flex;align-items:center;gap:12px;color:#d3e8de}
+.perks li::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--g2);box-shadow:0 0 0 4px rgba(52,211,153,.16),0 0 16px rgba(52,211,153,.8)}
+.rise{animation:rise .8s cubic-bezier(.2,.7,.2,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+.glass h2{margin:0 0 4px;color:var(--tx);text-transform:none;letter-spacing:-.01em;font-size:22px}
+.backlink{display:inline-block;margin-top:16px;color:var(--mu);font-size:13px;text-decoration:none}.backlink:hover{color:var(--g2)}
+@media(max-width:820px){.auth{grid-template-columns:1fr;gap:26px;padding:28px 18px}.hero{font-size:36px!important}.lead{font-size:15px}.perks{display:none}}
+@media(prefers-reduced-motion:reduce){.aurora i,.grad,.rise{animation:none!important}}
