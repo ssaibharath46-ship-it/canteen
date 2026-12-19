@@ -16,7 +16,7 @@ export default function Student() {
   const [cart, setCart] = useState<Record<string, number>>({});
   const [orders, setOrders] = useState<any[]>([]);
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
-  const [payMsg, setPayMsg] = useState("");
+  const [payMsg, setPayMsg] = useState(""); const [view, setView] = useState<"menu" | "orders">("menu");
 
   const seen = useRef<Record<string, string>>({});
   function alertReady(tok: number) {
@@ -87,15 +87,27 @@ export default function Student() {
     rz.open();
   }
 
+  async function cancel(id: string) {
+    if (!confirm("Cancel this order? You have not paid yet, so nothing will be charged.")) return;
+    setPayMsg("");
+    const { error } = await supabase.rpc("cancel_order", { p_order: id });
+    if (error) setPayMsg(error.message); else { setPayMsg("Order cancelled."); loadOrders(); }
+  }
+
   async function checkout() {
     setBusy(true); setErr("");
     const items = lines.map(m => ({ menu_item_id: m.id, quantity: cart[m.id] }));
     const { data: orderId, error } = await supabase.rpc("place_order", { p_canteen: canteen, p_items: items, p_key: crypto.randomUUID() });
     setBusy(false);
     if (error) return setErr(error.message);
-    setCart({}); await loadOrders();
+    setCart({}); await loadOrders(); setView("orders");
     if (college?.payments_enabled) pay(orderId as string);
   }
+
+  const ACTIVE = ["awaiting_payment", "placed", "accepted", "preparing", "ready"];
+  const activeCount = orders.filter(o => ACTIVE.includes(o.status)).length;
+  const itemCount = lines.reduce((t, m) => t + cart[m.id], 0);
+  const canCancel = (o: any) => o.payment_status !== "paid" && (o.status === "awaiting_payment" || o.status === "placed");
 
   return (
     <div className="wrap">
@@ -103,42 +115,63 @@ export default function Student() {
         <h1>Canteen<span>AI</span> <span className="mu">· {college?.name}</span></h1>
         <button onClick={async () => { await supabase.auth.signOut(); r.push("/login"); }}>Sign out</button>
       </header>
-      <select value={canteen} onChange={e => setCanteen(e.target.value)}>
-        {canteens.map(c => <option key={c.id} value={c.id}>{c.name} — {c.location}</option>)}
-      </select>
-      <h2>Menu</h2>
-      <div className="grid">
-        {menu.map(m => (
-          <div className="card" key={m.id}>
-            <b>{m.name}</b><div className="mu">{m.description}</div>
-            <div className="row"><span>₹{m.price}</span>
-              {m.is_available ? <span><button onClick={() => add(m.id, -1)}>−</button> {cart[m.id] || 0} <button onClick={() => add(m.id, 1)}>+</button></span> : <span className="mu">Unavailable</span>}
-            </div>
-          </div>))}
-      </div>
-      {lines.length > 0 && (
-        <div className="card" style={{ marginTop: 16 }}>
-          {lines.map(m => <div className="row" key={m.id}><span>{m.name} × {cart[m.id]}</span><span>₹{m.price * cart[m.id]}</span></div>)}
-          <div className="row"><b>Total (final price is confirmed by the server)</b><b>₹{total}</b></div>
-          {err && <div className="err">{err}</div>}
-          <button className="p" disabled={busy} onClick={checkout}>Place order</button>
-        </div>)}
+
       {orders.filter(o => o.status === "ready").map(o => (
-        <div className="card" key={"r" + o.id} style={{ marginTop: 16, borderColor: "var(--g)", background: "#0f3326" }}>
-          <div className="tok">🔔 Token #{o.token_number} is READY</div>
+        <div className="card ready" key={"r" + o.id}>
+          <div className="tok">🔔 Token #{o.token_number} is ready</div>
           <div>Please collect your food from <b>{o.canteens?.name}</b>.</div>
           {o.order_items?.map((i: any) => <div className="mu" key={i.id}>{i.item_name} × {i.quantity}</div>)}
         </div>))}
-      {payMsg && <div className="err" style={{ marginTop: 12 }}>{payMsg}</div>}
-      <h2>My orders</h2>
-      {orders.length === 0 && <div className="mu">No orders yet.</div>}
-      {orders.map(o => (
-        <div className="card" key={o.id} style={{ marginBottom: 10 }}>
-          <div className="row"><span className="tok">{o.token_number ? `#${o.token_number}` : "Token after payment"}</span><span className="badge">{STATUS[o.status] || o.status}</span></div>
-          {o.order_items?.map((i: any) => <div className="mu" key={i.id}>{i.item_name} × {i.quantity}</div>)}
-          <div className="row"><span className="mu">{new Date(o.created_at).toLocaleString()}</span><b>₹{o.total}</b></div>
-          {o.status === "awaiting_payment" && <button className="p" onClick={() => pay(o.id)}>Pay now (order held for 15 min)</button>}
-        </div>))}
+
+      <div className="tabs">
+        <button className={view === "menu" ? "on" : ""} onClick={() => setView("menu")}>Menu</button>
+        <button className={view === "orders" ? "on" : ""} onClick={() => setView("orders")}>My orders{activeCount > 0 ? ` (${activeCount})` : ""}</button>
+      </div>
+      {payMsg && <div className={payMsg === "Order cancelled." ? "ok" : "err"}>{payMsg}</div>}
+
+      {view === "menu" && <>
+        <select value={canteen} onChange={e => setCanteen(e.target.value)} style={{ width: "100%" }}>
+          {canteens.map(c => <option key={c.id} value={c.id}>{c.name}{c.location ? ` — ${c.location}` : ""}</option>)}
+        </select>
+        <h2>Menu</h2>
+        {menu.length === 0 && <div className="empty">This canteen has not added any items yet.</div>}
+        <div className="grid">
+          {menu.map(m => (
+            <div className={"card item" + (m.is_available ? "" : " off")} key={m.id}>
+              <b>{m.name}</b>{m.description && <div className="mu">{m.description}</div>}
+              <div className="row" style={{ marginTop: 14 }}><span className="price">₹{m.price}</span>
+                {m.is_available
+                  ? <span className="stepper"><button className="step" aria-label={`Remove one ${m.name}`} onClick={() => add(m.id, -1)}>−</button><span className="qty">{cart[m.id] || 0}</span><button className="step" aria-label={`Add one ${m.name}`} onClick={() => add(m.id, 1)}>+</button></span>
+                  : <span className="badge s-cancelled">Sold out</span>}
+              </div>
+            </div>))}
+        </div>
+        {lines.length > 0 && (
+          <div className="card cartbar">
+            <div className="row"><b>{itemCount} item{itemCount > 1 ? "s" : ""}</b><b className="price">₹{total}</b></div>
+            <div className="mu" style={{ margin: "0 0 10px" }}>{lines.map(m => `${m.name} × ${cart[m.id]}`).join(", ")}</div>
+            {err && <div className="err">{err}</div>}
+            <button className="p" style={{ width: "100%" }} disabled={busy} onClick={checkout}>
+              {busy ? "Placing order…" : college?.payments_enabled ? "Place order and pay" : "Place order (pay at counter)"}</button>
+            <div className="mu" style={{ marginTop: 8, textAlign: "center" }}>The final price is confirmed when you order. You can cancel before you pay.</div>
+          </div>)}
+      </>}
+
+      {view === "orders" && <>
+        <h2>My orders</h2>
+        {orders.length === 0 && <div className="empty">No orders yet. Pick something from the menu to get started.</div>}
+        {orders.map(o => (
+          <div className="card" key={o.id} style={{ marginBottom: 14 }}>
+            <div className="row"><span className="tok">{o.token_number ? `#${o.token_number}` : "Token after payment"}</span><span className={`badge s-${o.status}`}>{STATUS[o.status] || o.status}</span></div>
+            {o.order_items?.map((i: any) => <div className="mu" key={i.id}>{i.item_name} × {i.quantity}</div>)}
+            <div className="row" style={{ marginTop: 10 }}><span className="mu">{new Date(o.created_at).toLocaleString()}</span><b className="price">₹{o.total}</b></div>
+            {(o.status === "awaiting_payment" || canCancel(o)) && <div className="actions">
+              {o.status === "awaiting_payment" && <button className="p" onClick={() => pay(o.id)}>Pay now</button>}
+              {canCancel(o) && <button onClick={() => cancel(o.id)}>Cancel order</button>}
+              {o.status === "awaiting_payment" && <span className="mu">Held for 15 minutes</span>}
+            </div>}
+          </div>))}
+      </>}
     </div>
   );
 }

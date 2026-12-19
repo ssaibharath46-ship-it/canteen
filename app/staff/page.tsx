@@ -74,11 +74,11 @@ export default function Staff() {
       {tab === "menu" && mine && <MenuManager canteen={mine} />}
       {tab === "ai" && mine && <AITab canteens={[{ id: mine.id, name: mine.name }]} />}
       {tab === "orders" && <>
-      {orders.length === 0 && <div className="mu">No active orders. New orders appear here live.</div>}
+      {orders.length === 0 && <div className="empty">No active orders right now. New paid orders appear here live.</div>}
       <div className="grid">
         {orders.map(o => (
           <div className="card" key={o.id}>
-            <div className="row"><span className="tok">Token #{o.token_number}</span><span className="badge">{o.payment_status === "paid" ? "PAID" : "pay at counter"} · {o.status}</span></div>
+            <div className="row"><span className="tok">Token #{o.token_number}</span><span className={`badge s-${o.status}`}>{o.payment_status === "paid" ? "PAID" : "pay at counter"} · {o.status}</span></div>
             <div className="mu">{o.canteens?.name}</div>
             <div><b>{o.student_name}</b> <span className="mu">· ID {o.student_id || "—"}</span></div>
             {o.order_items?.map((i: any) => <div key={i.id}>{i.item_name} × {i.quantity}</div>)}
