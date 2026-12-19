@@ -2,6 +2,8 @@
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import Aurora from "@/components/Aurora";
+import CountUp from "@/components/CountUp";
 
 const genPass = () => {
   const a = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"; const v = new Uint32Array(10); crypto.getRandomValues(v);
@@ -60,6 +62,7 @@ export default function MainAdmin() {
 
   return (
     <div className="wrap">
+      <Aurora />
       <header><h1>Canteen<span>AI</span> <span className="mu">· Main admin</span></h1>
         <button onClick={async () => { await supabase.auth.signOut(); r.push("/login"); }}>Sign out</button></header>
       {err && <div className="err">{err}</div>}{msg && <div className="mu">{msg}</div>}
@@ -94,10 +97,10 @@ export default function MainAdmin() {
 
       {!sel && tab === "colleges" && ov && <>
         <div className="stats">
-          <div className="card stat"><span className="mu">Colleges</span><b>{ov.colleges.length}</b></div>
-          <div className="card stat"><span className="mu">Users</span><b>{ov.total_users}</b></div>
-          <div className="card stat"><span className="mu">Orders</span><b>{ov.total_orders}</b></div>
-          <div className="card stat"><span className="mu">Revenue</span><b>₹{ov.total_revenue}</b></div>
+          <div className="card stat"><span className="mu">Colleges</span><b><CountUp to={ov.colleges.length} /></b></div>
+          <div className="card stat"><span className="mu">Users</span><b><CountUp to={ov.total_users} /></b></div>
+          <div className="card stat"><span className="mu">Orders</span><b><CountUp to={ov.total_orders} /></b></div>
+          <div className="card stat"><span className="mu">Revenue</span><b><CountUp to={ov.total_revenue} prefix="₹" /></b></div>
         </div>
         <h2>Colleges</h2>
         <div className="card" style={{ overflowX: "auto" }}><table><thead><tr><th>College</th><th>Canteens</th><th>Users</th><th>Orders</th><th>Revenue</th><th>Status</th><th /></tr></thead><tbody>
@@ -117,9 +120,9 @@ export default function MainAdmin() {
         <p><button onClick={() => setSel("")}>← All colleges</button></p>
         <h2 style={{ marginTop: 0 }}>{d.name} <span className="badge">{d.status}</span></h2>
         <div className="stats">
-          <div className="card stat"><span className="mu">Students</span><b>{d.students}</b></div>
-          <div className="card stat"><span className="mu">Canteens</span><b>{d.canteens.length}</b></div>
-          <div className="card stat"><span className="mu">Paid online</span><b>₹{d.paid_total}</b></div>
+          <div className="card stat"><span className="mu">Students</span><b><CountUp to={d.students} /></b></div>
+          <div className="card stat"><span className="mu">Canteens</span><b><CountUp to={d.canteens.length} /></b></div>
+          <div className="card stat"><span className="mu">Paid online</span><b><CountUp to={d.paid_total} prefix="₹" /></b></div>
         </div>
 
         <div className="row"><span /><button onClick={() => { setUc(sel); setTab("users"); setSel(""); }}>View this college's users →</button></div>

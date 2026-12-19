@@ -2,7 +2,9 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import Aurora from "@/components/Aurora";
 
+const PCT: Record<string, number> = { awaiting_payment: 12, placed: 30, accepted: 50, preparing: 75, ready: 100, completed: 100 };
 const STATUS: Record<string, string> = {
   awaiting_payment: "Waiting for payment", placed: "Paid · sent to kitchen", accepted: "Accepted", preparing: "Being prepared",
   ready: "READY — collect now", completed: "Collected", cancelled: "Cancelled", rejected: "Rejected",
@@ -111,6 +113,7 @@ export default function Student() {
 
   return (
     <div className="wrap">
+      <Aurora />
       <header>
         <h1>Canteen<span>AI</span> <span className="mu">· {college?.name}</span></h1>
         <button onClick={async () => { await supabase.auth.signOut(); r.push("/login"); }}>Sign out</button>
@@ -129,7 +132,7 @@ export default function Student() {
       </div>
       {payMsg && <div className={payMsg === "Order cancelled." ? "ok" : "err"}>{payMsg}</div>}
 
-      {view === "menu" && <>
+      {view === "menu" && <div className="swap">
         <select value={canteen} onChange={e => setCanteen(e.target.value)} style={{ width: "100%" }}>
           {canteens.map(c => <option key={c.id} value={c.id}>{c.name}{c.location ? ` — ${c.location}` : ""}</option>)}
         </select>
@@ -141,7 +144,7 @@ export default function Student() {
               <b>{m.name}</b>{m.description && <div className="mu">{m.description}</div>}
               <div className="row" style={{ marginTop: 14 }}><span className="price">₹{m.price}</span>
                 {m.is_available
-                  ? <span className="stepper"><button className="step" aria-label={`Remove one ${m.name}`} onClick={() => add(m.id, -1)}>−</button><span className="qty">{cart[m.id] || 0}</span><button className="step" aria-label={`Add one ${m.name}`} onClick={() => add(m.id, 1)}>+</button></span>
+                  ? <span className="stepper"><button className="step" aria-label={`Remove one ${m.name}`} onClick={() => add(m.id, -1)}>−</button><span className="qty" key={cart[m.id] || 0}>{cart[m.id] || 0}</span><button className="step" aria-label={`Add one ${m.name}`} onClick={() => add(m.id, 1)}>+</button></span>
                   : <span className="badge s-cancelled">Sold out</span>}
               </div>
             </div>))}
@@ -155,14 +158,15 @@ export default function Student() {
               {busy ? "Placing order…" : college?.payments_enabled ? "Place order and pay" : "Place order (pay at counter)"}</button>
             <div className="mu" style={{ marginTop: 8, textAlign: "center" }}>The final price is confirmed when you order. You can cancel before you pay.</div>
           </div>)}
-      </>}
+      </div>}
 
-      {view === "orders" && <>
+      {view === "orders" && <div className="swap">
         <h2>My orders</h2>
         {orders.length === 0 && <div className="empty">No orders yet. Pick something from the menu to get started.</div>}
         {orders.map(o => (
           <div className="card" key={o.id} style={{ marginBottom: 14 }}>
             <div className="row"><span className="tok">{o.token_number ? `#${o.token_number}` : "Token after payment"}</span><span className={`badge s-${o.status}`}>{STATUS[o.status] || o.status}</span></div>
+            {PCT[o.status] && <div className="prog"><i className={`s-${o.status}`} style={{ width: `${PCT[o.status]}%` }} /></div>}
             {o.order_items?.map((i: any) => <div className="mu" key={i.id}>{i.item_name} × {i.quantity}</div>)}
             <div className="row" style={{ marginTop: 10 }}><span className="mu">{new Date(o.created_at).toLocaleString()}</span><b className="price">₹{o.total}</b></div>
             {(o.status === "awaiting_payment" || canCancel(o)) && <div className="actions">
@@ -171,7 +175,7 @@ export default function Student() {
               {o.status === "awaiting_payment" && <span className="mu">Held for 15 minutes</span>}
             </div>}
           </div>))}
-      </>}
+      </div>}
     </div>
   );
 }

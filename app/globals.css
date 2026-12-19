@@ -141,3 +141,34 @@ button.glow{animation:glowpulse 2.8s ease-in-out infinite}
 .reveal.in{opacity:1;transform:none}
 @media(max-width:860px){.lp-hero{grid-template-columns:1fr;gap:24px;min-height:0;padding-top:8px}.lp-two{grid-template-columns:1fr}.chip{display:none}.lp-lead{font-size:16px}.phone{width:250px}}
 @media(prefers-reduced-motion:reduce){.aurora b,.aurora::before,.phone,.chip,.track,.num::after,button.glow,.st,.mock-bar i,.mock-ready,.lp-pill i{animation:none!important}.reveal{opacity:1;transform:none}.mock-ready{opacity:1}.st.a{background:rgba(16,185,129,.9);color:#022}}
+
+/* ===== In-app motion ===== */
+.aurora i{opacity:.38}
+@keyframes cardIn{from{opacity:0;transform:translateY(22px) scale(.97)}to{opacity:1;transform:none}}
+.grid>.card,.stats>.card,.wrap>.card,.swap>.card,.swap>.grid>.card{animation:cardIn .6s cubic-bezier(.2,.7,.2,1) both}
+.grid>:nth-child(2),.stats>:nth-child(2){animation-delay:.07s}.grid>:nth-child(3),.stats>:nth-child(3){animation-delay:.14s}
+.grid>:nth-child(4),.stats>:nth-child(4){animation-delay:.21s}.grid>:nth-child(5){animation-delay:.28s}.grid>:nth-child(6){animation-delay:.35s}
+.grid>:nth-child(n+7){animation-delay:.4s}
+.swap{animation:swapIn .45s cubic-bezier(.2,.7,.2,1) both}
+@keyframes swapIn{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}
+.cartbar{animation:slideUp .5s cubic-bezier(.2,.8,.2,1) both!important}
+@keyframes slideUp{from{opacity:0;transform:translateY(60px)}to{opacity:1;transform:none}}
+.qty{display:inline-block;animation:pop .28s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pop{from{transform:scale(.4);opacity:.3}to{transform:scale(1);opacity:1}}
+button.step:hover{background:var(--g);color:#022;border-color:var(--g);transform:scale(1.1)}
+.prog{height:6px;border-radius:9px;background:rgba(255,255,255,.07);overflow:hidden;margin:10px 0 8px}
+.prog i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#34d399,#22d3ee);transition:width .9s cubic-bezier(.2,.8,.2,1);position:relative}
+.prog i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);transform:translateX(-100%);animation:sweep 2s linear infinite}
+.prog i.s-awaiting_payment{background:linear-gradient(90deg,#fbbf24,#f59e0b)}.prog i.s-ready,.prog i.s-completed{animation:none}
+.prog i.s-completed::after,.prog i.s-ready::after{animation:none;display:none}
+@keyframes sweep{to{transform:translateX(100%)}}
+.badge.s-ready{animation:readyPulse 1.8s ease-in-out infinite}
+@keyframes readyPulse{50%{box-shadow:0 0 0 7px rgba(16,185,129,.22)}}
+.tok{transition:transform .3s}.card:hover .tok{transform:scale(1.04)}
+.stat{position:relative;overflow:hidden}.stat::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.07) 50%,transparent 70%);transform:translateX(-120%);animation:glint 6s ease-in-out infinite}
+@keyframes glint{0%,60%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
+h1 span:first-child{background:linear-gradient(90deg,#34d399,#22d3ee,#34d399);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 5s linear infinite}
+tbody tr{animation:rowIn .5s ease both}@keyframes rowIn{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}
+tbody tr:nth-child(2){animation-delay:.05s}tbody tr:nth-child(3){animation-delay:.1s}tbody tr:nth-child(4){animation-delay:.15s}tbody tr:nth-child(n+5){animation-delay:.2s}
+.tabs button.on{box-shadow:0 6px 20px rgba(16,185,129,.35)}
+@media(prefers-reduced-motion:reduce){.grid>.card,.stats>.card,.wrap>.card,.swap,.swap>.card,.cartbar,.qty,.prog i::after,.badge.s-ready,.stat::after,h1 span:first-child,tbody tr{animation:none!important}}

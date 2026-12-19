@@ -2,6 +2,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import Aurora from "@/components/Aurora";
 import MenuManager from "@/components/MenuManager";
 import AITab from "@/components/AITab";
 
@@ -66,6 +67,7 @@ export default function Staff() {
   }
   return (
     <div className="wrap">
+      <Aurora />
       <header><h1>Canteen<span>AI</span> <span className="mu">· {mine?.name || "Kitchen"}{mine?.college ? ` · ${mine.college}` : ""}</span></h1>
         <button onClick={async () => { await supabase.auth.signOut(); r.push("/login"); }}>Sign out</button></header>
       <div className="tabs">{[["orders", "Orders"], ["menu", "Menu"], ["ai", "AI forecast"]].map(([k, l]) =>
