@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { BUSINESS } from "@/lib/business";
+import Aurora from "@/components/Aurora";
 
-export default function Shell({ children }: { children: React.ReactNode }) {
+export default function Shell({ children, aurora = false }: { children: React.ReactNode; aurora?: boolean }) {
   return (
-    <div className="wrap" style={{ maxWidth: 900 }}>
+    <div className="wrap" style={{ maxWidth: aurora ? 1080 : 900 }}>
+      {aurora && <Aurora rich />}
       <header>
         <Link href="/" style={{ textDecoration: "none", color: "inherit" }}><h1>Canteen<span>AI</span></h1></Link>
         <nav style={{ display: "flex", gap: 14, fontSize: 14, flexWrap: "wrap" }}>
