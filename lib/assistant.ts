@@ -1,7 +1,7 @@
 // Canteen assistant: answers ONLY from live canteen data (menu, prices, offers, sales, crowd forecast, the student's own orders).
 // It never invents items or prices. If it does not have the data, it says so.
-export type Item = { id: string; name: string; price: number; effective_price: number; is_available: boolean; offer_percent?: number | null };
-export type Ctx = { menu: Item[]; popular: { name: string; qty: number }[]; rush: any; orders: any[]; canteenName: string };
+export type Item = { id: string; name: string; price: number; effective_price: number; is_available: boolean; offer_percent?: number | null; is_veg?: boolean | null };
+export type Ctx = { menu: Item[]; popular: { name: string; qty: number }[]; rush: any; orders: any[]; canteenName: string; status?: { is_open: boolean; busy_minutes?: number | null } };
 export type Reply = { text: string; items?: Item[] };
 
 const rs = (n: number) => `₹${Number.isInteger(Number(n)) ? Number(n) : Number(n).toFixed(2)}`;
@@ -20,7 +20,7 @@ function findItems(q: string, menu: Item[]) {
 
 export const SUGGESTIONS = ["What can I eat under ₹50?", "What's available now?", "What's most popular?", "Any offers?", "Is it busy now?", "My order status"];
 
-export function answer(raw: string, c: Ctx): Reply {
+function core(raw: string, c: Ctx): Reply {
   const q = raw.toLowerCase().trim();
   const avail = c.menu.filter(i => i.is_available);
   const list = (arr: Item[], n = 5) => arr.slice(0, n);
@@ -56,8 +56,16 @@ export function answer(raw: string, c: Ctx): Reply {
     return on.length ? { text: `Offers on right now at ${c.canteenName}:`, items: list(on) } : { text: "There are no offers right now. The canteen starts them when there is extra food, so check again later." };
   }
 
-  if (has(q, /\b(veg|non[- ]?veg|vegetarian|vegan|healthy|health|calorie|calories|protein|diet|allergy|allergic|allergen|spicy|jain)\b/))
-    return { text: "I don't have veg / non-veg, nutrition or allergen details for these items yet, so I won't guess. Please ask the canteen counter. I can tell you what's available and the prices." };
+  const rest = q.replace(/\b(non[- ]?veg(etarian)?|veg(etarian|an)?|items?|food|foods|available|now|what|do|you|have|is|are|there|any|show|me|only|options?|please|list|meat|pure)\b/g, " ").replace(/[^a-z0-9 ]/g, " ").trim();
+  const specific = rest.length >= 3 ? findItems(rest, c.menu) : [];
+  if (has(q, /\b(non[- ]?veg|nonveg|non vegetarian|meat|chicken|egg|eggs|fish|mutton|veg|vegetarian|vegan|pure veg)\b/) && !specific.length) {
+    const wantVeg = !has(q, /\b(non[- ]?veg|nonveg|non vegetarian|meat|chicken|egg|eggs|fish|mutton)\b/);
+    if (!c.menu.some(i => i.is_veg !== null && i.is_veg !== undefined)) return { text: "The canteen hasn't marked which items are veg or non-veg yet, so I won't guess. Please ask at the counter." };
+    const l = avail.filter(i => i.is_veg === wantVeg);
+    return l.length ? { text: wantVeg ? "Vegetarian items available now:" : "Non-vegetarian items available now:", items: list(l.sort(byPrice), 8) } : { text: `No ${wantVeg ? "vegetarian" : "non-vegetarian"} items are available right now.` };
+  }
+  if (has(q, /\b(healthy|health|calorie|calories|protein|diet|allergy|allergic|allergen|spicy|jain|sugar)\b/))
+    return { text: "I don't have nutrition, calorie or allergen details for these items yet, so I won't guess. Please ask the canteen counter. I can tell you what's available, veg or non-veg, and the prices." };
 
   const budget = q.match(/(?:under|below|less than|within|upto|up to|max|maximum|budget(?: of)?|for|around)\s*(?:rs\.?|inr|₹)?\s*(\d{1,4})\b/) || q.match(/(?:₹|rs\.?\s*)(\d{1,4})\b/) || q.match(/\b(\d{1,4})\s*(?:rs|rupees|₹)/);
   if (budget) {
@@ -88,4 +96,11 @@ export function answer(raw: string, c: Ctx): Reply {
     return avail.length ? { text: `Available now at ${c.canteenName}:`, items: list([...avail].sort(byPrice), 8) } : { text: "Nothing is available right now. The canteen may be closed or between meals." };
 
   return { text: 'I can help with what\'s available, prices ("under ₹50"), offers, the most popular items, how busy it is, and your order status. What would you like?' };
+}
+
+export function answer(raw: string, c: Ctx): Reply {
+  const r = core(raw, c);
+  if (c.status && c.status.is_open === false && r.items?.length) return { ...r, text: `${r.text} (Note: the canteen is closed right now, so you can't order yet.)` };
+  if (c.status?.is_open && c.status.busy_minutes && r.items?.length) return { ...r, text: `${r.text} Pickup is about ${c.status.busy_minutes} min right now.` };
+  return r;
 }

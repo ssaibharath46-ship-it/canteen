@@ -5,6 +5,8 @@ import { supabase } from "@/lib/supabase";
 import Aurora from "@/components/Aurora";
 import Assistant from "@/components/Assistant";
 import RushBanner from "@/components/RushBanner";
+import VegMark from "@/components/VegMark";
+import EnableAlerts from "@/components/EnableAlerts";
 
 const PCT: Record<string, number> = { awaiting_payment: 12, placed: 30, accepted: 50, preparing: 75, ready: 100, completed: 100 };
 const STATUS: Record<string, string> = {
@@ -60,6 +62,13 @@ export default function Student() {
     supabase.rpc("menu_with_offers", { p_canteen: canteen }).then(({ data }) => setMenu(data || []));
     supabase.rpc("rush_forecast", { p_canteen: canteen }).then(({ data }) => setRush(data || null));
   }, [canteen]);
+
+  useEffect(() => {
+    const t = setInterval(async () => { const { data } = await supabase.from("canteens").select("*").eq("is_active", true); if (data) setCanteens(data); }, 30000);
+    return () => clearInterval(t);
+  }, []);
+  const cur = canteens.find(c => c.id === canteen);
+  const closed = !!cur && cur.is_open === false;
 
   const lines = menu.filter(m => cart[m.id] > 0);
   const total = lines.reduce((t, m) => t + Number(m.effective_price ?? m.price) * cart[m.id], 0);
@@ -129,6 +138,7 @@ export default function Student() {
           {o.order_items?.map((i: any) => <div className="mu" key={i.id}>{i.item_name} × {i.quantity}</div>)}
         </div>))}
 
+      <EnableAlerts />
       <div className="tabs">
         <button className={view === "menu" ? "on" : ""} onClick={() => setView("menu")}>Menu</button>
         <button className={view === "orders" ? "on" : ""} onClick={() => setView("orders")}>My orders{activeCount > 0 ? ` (${activeCount})` : ""}</button>
@@ -137,15 +147,18 @@ export default function Student() {
 
       {view === "menu" && <div className="swap">
         <select value={canteen} onChange={e => setCanteen(e.target.value)} style={{ width: "100%" }}>
-          {canteens.map(c => <option key={c.id} value={c.id}>{c.name}{c.location ? ` — ${c.location}` : ""}</option>)}
+          {canteens.map(c => <option key={c.id} value={c.id}>{c.name}{c.location ? ` — ${c.location}` : ""}{c.is_open === false ? " (closed)" : ""}</option>)}
         </select>
+        {cur && <div className={`card status ${cur.is_open === false ? "closed" : "open"}`}>
+          <span className="rush-level"><i className="dot" />{cur.is_open === false ? "Closed right now. Orders can't be placed." : cur.busy_minutes ? `Open · pickup in about ${cur.busy_minutes} min` : "Open · taking orders"}</span></div>}
         <RushBanner r={rush} />
         <h2>Menu</h2>
         {menu.length === 0 && <div className="empty">This canteen has not added any items yet.</div>}
         <div className="grid">
           {menu.map(m => (
             <div className={"card item" + (m.is_available ? "" : " off")} key={m.id}>
-              {m.offer_percent ? <div className="offtag">{m.offer_percent}% OFF{m.offer_ends_at ? ` · until ${new Date(m.offer_ends_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : ""}</div> : null}<b>{m.name}</b>{m.description && <div className="mu">{m.description}</div>}
+              {m.image_url && <img className="dish" src={m.image_url} alt={m.name} loading="lazy" />}
+              {m.offer_percent ? <div className="offtag">{m.offer_percent}% OFF{m.offer_ends_at ? ` · until ${new Date(m.offer_ends_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : ""}</div> : null}<b><VegMark v={m.is_veg} />{m.name}</b>{m.description && <div className="mu">{m.description}</div>}
               <div className="row" style={{ marginTop: 14 }}><span>{m.offer_percent ? <><span className="was">₹{m.price}</span><span className="price">₹{m.effective_price}</span></> : <span className="price">₹{m.price}</span>}</span>
                 {m.is_available
                   ? <span className="stepper"><button className="step" aria-label={`Remove one ${m.name}`} onClick={() => add(m.id, -1)}>−</button><span className="qty" key={cart[m.id] || 0}>{cart[m.id] || 0}</span><button className="step" aria-label={`Add one ${m.name}`} onClick={() => add(m.id, 1)}>+</button></span>
@@ -158,8 +171,8 @@ export default function Student() {
             <div className="row"><b>{itemCount} item{itemCount > 1 ? "s" : ""}</b><b className="price">₹{total}</b></div>
             <div className="mu" style={{ margin: "0 0 10px" }}>{lines.map(m => `${m.name} × ${cart[m.id]}`).join(", ")}</div>
             {err && <div className="err">{err}</div>}
-            <button className="p" style={{ width: "100%" }} disabled={busy} onClick={checkout}>
-              {busy ? "Placing order…" : college?.payments_enabled ? "Place order and pay" : "Place order (pay at counter)"}</button>
+            <button className="p" style={{ width: "100%" }} disabled={busy || closed} onClick={checkout}>
+              {closed ? "Canteen is closed" : busy ? "Placing order…" : college?.payments_enabled ? "Place order and pay" : "Place order (pay at counter)"}</button>
             <div className="mu" style={{ marginTop: 8, textAlign: "center" }}>The final price is confirmed when you order. You can cancel before you pay.</div>
           </div>)}
       </div>}
@@ -180,7 +193,7 @@ export default function Student() {
             </div>}
           </div>))}
       </div>}
-      <Assistant canteenId={canteen} canteenName={canteens.find(c => c.id === canteen)?.name || "the canteen"} menu={menu} rush={rush} orders={orders}
+      <Assistant status={cur ? { is_open: cur.is_open !== false, busy_minutes: cur.busy_minutes } : undefined} canteenId={canteen} canteenName={canteens.find(c => c.id === canteen)?.name || "the canteen"} menu={menu} rush={rush} orders={orders}
         onAdd={(id) => { add(id, 1); setView("menu"); }} />
     </div>
   );

@@ -5,8 +5,8 @@ import { answer, SUGGESTIONS, type Ctx, type Item, type Reply } from "@/lib/assi
 
 type Msg = { from: "bot" | "me"; text: string; items?: Item[] };
 
-export default function Assistant({ canteenId, canteenName, menu, rush, orders, onAdd }: {
-  canteenId: string; canteenName: string; menu: Item[]; rush: any; orders: any[]; onAdd: (id: string) => void;
+export default function Assistant({ canteenId, canteenName, menu, rush, orders, onAdd, status }: {
+  canteenId: string; canteenName: string; menu: Item[]; rush: any; orders: any[]; onAdd: (id: string) => void; status?: { is_open: boolean; busy_minutes?: number | null };
 }) {
   const [open, setOpen] = useState(false); const [typing, setTyping] = useState(false); const [q, setQ] = useState("");
   const [popular, setPopular] = useState<any[]>([]);
@@ -18,7 +18,7 @@ export default function Assistant({ canteenId, canteenName, menu, rush, orders, 
   function ask(text: string) {
     const t = text.trim(); if (!t) return;
     setMsgs(m => [...m, { from: "me", text: t }]); setQ(""); setTyping(true);
-    const ctx: Ctx = { menu, popular, rush, orders, canteenName };
+    const ctx: Ctx = { menu, popular, rush, orders, canteenName, status };
     const r: Reply = answer(t, ctx);
     setTimeout(() => { setTyping(false); setMsgs(m => [...m, { from: "bot", text: r.text, items: r.items }]); }, 550);
   }

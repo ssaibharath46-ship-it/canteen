@@ -6,6 +6,7 @@ import Aurora from "@/components/Aurora";
 import MenuManager from "@/components/MenuManager";
 import AITab from "@/components/AITab";
 import OffersTab from "@/components/OffersTab";
+import CanteenStatus from "@/components/CanteenStatus";
 
 const NEXT: Record<string, string[]> = {
   placed: ["accepted", "rejected"], accepted: ["preparing"], preparing: ["ready"], ready: ["completed"],
@@ -71,6 +72,7 @@ export default function Staff() {
       <Aurora />
       <header><h1>Canteen<span>AI</span> <span className="mu">· {mine?.name || "Kitchen"}{mine?.college ? ` · ${mine.college}` : ""}</span></h1>
         <button onClick={async () => { await supabase.auth.signOut(); r.push("/login"); }}>Sign out</button></header>
+      {mine && <CanteenStatus canteenId={mine.id} />}
       <div className="tabs">{[["orders", "Orders"], ["menu", "Menu"], ["offers", "Offers"], ["ai", "AI forecast"]].map(([k, l]) =>
         <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</div>
       {err && <div className="err">{err}</div>}

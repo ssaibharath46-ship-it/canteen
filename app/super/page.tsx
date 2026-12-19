@@ -76,7 +76,10 @@ export default function MainAdmin() {
 
       {!sel && <div className="tabs">
         <button className={tab === "colleges" ? "on" : ""} onClick={() => setTab("colleges")}>Colleges</button>
-        <button className={tab === "users" ? "on" : ""} onClick={() => setTab("users")}>Users</button></div>}
+        <button className={tab === "users" ? "on" : ""} onClick={() => setTab("users")}>Users</button>
+        <button className={tab === "refunds" ? "on" : ""} onClick={() => setTab("refunds")}>Refunds</button></div>}
+
+      {!sel && tab === "refunds" && <Refunds />}
 
       {!sel && tab === "users" && <>
         <div className="form">
@@ -187,4 +190,33 @@ function Canteen({ k, college, onCreate, onReset, onRemove, onToggle }: any) {
           <button className="p">Create</button> <button type="button" onClick={() => setOpen(false)}>Cancel</button></form>}
     </div>
   );
+}
+
+function Refunds() {
+  const [rows, setRows] = useState<any[] | null>(null); const [q, setQ] = useState(""); const [err, setErr] = useState(""); const [msg, setMsg] = useState(""); const [busy, setBusy] = useState("");
+  const load = useCallback(async () => {
+    const { data, error } = await supabase.rpc("admin_recent_payments", { p_limit: 200 }); if (error) setErr(error.message); else setRows(data);
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  async function refund(o: any) {
+    if (!confirm(`Refund ₹${o.total} to ${o.student_name || "this student"} (token #${o.token_number})? This sends the money back through Razorpay and cannot be undone.`)) return;
+    setErr(""); setMsg(""); setBusy(o.order_id);
+    const { data: s } = await supabase.auth.getSession();
+    const res = await fetch("/api/admin/refund", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${s.session?.access_token}` }, body: JSON.stringify({ orderId: o.order_id }) });
+    const j = await res.json().catch(() => ({})); setBusy("");
+    if (!res.ok) return setErr(j.error || "Refund failed");
+    setMsg(j.note || `Refund started${j.refund_id ? ` (${j.refund_id})` : ""}. The student usually receives it in 5-7 working days.`); load();
+  }
+  const f = (rows || []).filter(o => !q || [o.student_name, o.student_id, o.college, o.canteen, String(o.token_number)].join(" ").toLowerCase().includes(q.toLowerCase()));
+  return (<>
+    <div className="form"><input placeholder="Search by student name, ID, college or token" value={q} onChange={e => setQ(e.target.value)} style={{ minWidth: 280 }} /></div>
+    {err && <div className="err">{err}</div>}{msg && <div className="ok">{msg}</div>}
+    <div className="card" style={{ overflowX: "auto" }}><table>
+      <thead><tr><th>Token</th><th>Student</th><th>College · Canteen</th><th>Amount</th><th>Payment</th><th>Time</th><th /></tr></thead>
+      <tbody>{rows && f.length === 0 && <tr><td className="mu">No paid orders found</td></tr>}
+        {f.map(o => <tr key={o.order_id}><td>#{o.token_number}</td><td>{o.student_name || "—"}<div className="mu">{o.student_id || ""}</div></td><td>{o.college} · {o.canteen}</td><td>₹{o.total}</td>
+          <td><span className={`badge ${o.payment_status === "refunded" ? "s-cancelled" : ""}`}>{o.payment_status}</span></td>
+          <td className="mu">{new Date(o.created_at).toLocaleString()}</td>
+          <td>{o.payment_status === "paid" && <button disabled={busy === o.order_id} onClick={() => refund(o)}>{busy === o.order_id ? "Refunding…" : "Refund"}</button>}</td></tr>)}</tbody></table>
+      <div className="mu" style={{ marginTop: 8 }}>Refunds return the full amount to the student's original payment method through Razorpay. Demo orders are not listed.</div></div></>);
 }
