@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabase";
 import Aurora from "@/components/Aurora";
 import MenuManager from "@/components/MenuManager";
 import AITab from "@/components/AITab";
+import OffersTab from "@/components/OffersTab";
 
 const NEXT: Record<string, string[]> = {
   placed: ["accepted", "rejected"], accepted: ["preparing"], preparing: ["ready"], ready: ["completed"],
@@ -70,10 +71,11 @@ export default function Staff() {
       <Aurora />
       <header><h1>Canteen<span>AI</span> <span className="mu">· {mine?.name || "Kitchen"}{mine?.college ? ` · ${mine.college}` : ""}</span></h1>
         <button onClick={async () => { await supabase.auth.signOut(); r.push("/login"); }}>Sign out</button></header>
-      <div className="tabs">{[["orders", "Orders"], ["menu", "Menu"], ["ai", "AI forecast"]].map(([k, l]) =>
+      <div className="tabs">{[["orders", "Orders"], ["menu", "Menu"], ["offers", "Offers"], ["ai", "AI forecast"]].map(([k, l]) =>
         <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</div>
       {err && <div className="err">{err}</div>}
       {tab === "menu" && mine && <MenuManager canteen={mine} />}
+      {tab === "offers" && mine && <OffersTab canteen={mine} />}
       {tab === "ai" && mine && <AITab canteens={[{ id: mine.id, name: mine.name }]} />}
       {tab === "orders" && <>
       {orders.length === 0 && <div className="empty">No active orders right now. New paid orders appear here live.</div>}

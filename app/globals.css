@@ -172,3 +172,34 @@ tbody tr{animation:rowIn .5s ease both}@keyframes rowIn{from{opacity:0;transform
 tbody tr:nth-child(2){animation-delay:.05s}tbody tr:nth-child(3){animation-delay:.1s}tbody tr:nth-child(4){animation-delay:.15s}tbody tr:nth-child(n+5){animation-delay:.2s}
 .tabs button.on{box-shadow:0 6px 20px rgba(16,185,129,.35)}
 @media(prefers-reduced-motion:reduce){.grid>.card,.stats>.card,.wrap>.card,.swap,.swap>.card,.cartbar,.qty,.prog i::after,.badge.s-ready,.stat::after,h1 span:first-child,tbody tr{animation:none!important}}
+
+/* ===== Assistant, crowd banner, offers ===== */
+.ai-fab{position:fixed;right:18px;bottom:92px;z-index:40;border:0;border-radius:99px;padding:12px 20px;font-weight:700;color:#022;background:linear-gradient(135deg,#6ee7b7,#22d3ee);box-shadow:0 10px 30px rgba(34,211,238,.35),0 0 0 0 rgba(52,211,153,.5);animation:fabPulse 2.6s ease-in-out infinite}
+@keyframes fabPulse{50%{box-shadow:0 10px 30px rgba(34,211,238,.35),0 0 0 12px rgba(52,211,153,0)}}
+.ai-fab span{margin-right:4px}
+.ai-panel{position:fixed;right:16px;bottom:16px;z-index:50;width:min(390px,calc(100vw - 32px));height:min(560px,calc(100vh - 32px));display:flex;flex-direction:column;border-radius:22px;overflow:hidden;
+  background:rgba(9,18,14,.9);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,.14);box-shadow:0 30px 90px rgba(0,0,0,.7);animation:slideUp .35s cubic-bezier(.2,.8,.2,1) both}
+.ai-head{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line);background:linear-gradient(135deg,rgba(52,211,153,.16),rgba(34,211,238,.08))}
+.ai-head button{min-height:34px;width:34px;padding:0;border-radius:50%}
+.ai-body{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+.ai-msg{display:flex;flex-direction:column;gap:8px;max-width:92%;animation:cardIn .35s both}.ai-msg.me{align-self:flex-end;align-items:flex-end}
+.bubble{padding:10px 14px;border-radius:16px;font-size:14px;line-height:1.45;background:#13241d;border:1px solid var(--line)}
+.ai-msg.me .bubble{background:linear-gradient(135deg,#34d399,#22d3ee);color:#022;border:0;font-weight:500}
+.typing{display:inline-flex;gap:5px;padding:14px 16px}.typing i{width:7px;height:7px;border-radius:50%;background:var(--g2);animation:blink 1s infinite}.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+.ai-item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+.off-tag{margin-left:8px;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700;background:var(--g);color:#022}
+.ai-chips{display:flex;gap:8px;overflow-x:auto;padding:8px 14px;border-top:1px solid var(--line)}
+.ai-chips button{flex:none;min-height:34px;padding:6px 12px;font-size:12.5px;border-radius:99px;white-space:nowrap}
+.ai-input{display:flex;gap:8px;padding:10px 14px 14px}.ai-input input{flex:1;min-width:0}
+.rush{margin:var(--s3) 0}.rush-level{font-weight:700;font-size:17px;display:flex;align-items:center;gap:10px;margin-bottom:2px}
+.rush .dot{width:11px;height:11px;border-radius:50%;background:var(--g2);box-shadow:0 0 14px var(--g2);animation:blink 1.6s infinite}
+.rush.moderate .dot{background:var(--warn);box-shadow:0 0 14px var(--warn)}.rush.busy .dot{background:var(--bad);box-shadow:0 0 14px var(--bad)}
+.rush.busy{border-color:rgba(248,113,113,.45)}.rush.moderate{border-color:rgba(251,191,36,.4)}
+.rush-bars{display:flex;align-items:flex-end;gap:5px;height:74px;margin-top:14px}
+.rb{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;font-size:10px;color:var(--mu)}
+.rb i{width:100%;border-radius:5px 5px 0 0;background:rgba(143,179,163,.35);transition:height .8s cubic-bezier(.2,.8,.2,1)}
+.rb.peak i{background:rgba(251,191,36,.7)}.rb.now i{background:var(--g2);box-shadow:0 0 12px var(--g2)}.rb span{height:12px}
+.was{color:var(--mu);text-decoration:line-through;margin-right:6px;font-weight:500;font-size:14px}
+.offtag{display:inline-block;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:800;background:linear-gradient(135deg,#fbbf24,#f59e0b);color:#2a1a00;margin-bottom:6px;animation:readyPulse 2s infinite}
+@media(max-width:640px){.ai-panel{right:8px;left:8px;bottom:8px;width:auto;height:min(78vh,620px)}.ai-fab{bottom:104px}}
+@media(prefers-reduced-motion:reduce){.ai-fab,.ai-panel,.ai-msg,.typing i,.rush .dot,.offtag{animation:none!important}}
