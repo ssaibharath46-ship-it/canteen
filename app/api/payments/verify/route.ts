@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { userClient, srv, serverSecretConfigured } from "@/lib/payments-db";
+import { userClient, srv, serverSecretConfigured, logError } from "@/lib/payments-db";
 import { razorpayConfigured, verifyCheckoutSignature } from "@/lib/razorpay";
 
 // Fast path right after checkout. The webhook is the backup; both are idempotent.
@@ -25,6 +25,6 @@ export async function POST(req: Request) {
     p_provider_order_id: razorpay_order_id, p_provider_payment_id: razorpay_payment_id,
     p_amount_paise: null, p_event_id: `verify:${razorpay_payment_id}`,
   });
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  if (error) { await logError("verify", error.message, `razorpay order ${razorpay_order_id}`); return NextResponse.json({ error: error.message }, { status: 400 }); }
   return NextResponse.json({ result: data });
 }

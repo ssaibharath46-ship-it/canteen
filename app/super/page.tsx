@@ -4,6 +4,10 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import Aurora from "@/components/Aurora";
 import CountUp from "@/components/CountUp";
+import UsersPanel from "@/components/admin/UsersPanel";
+import Reports from "@/components/admin/Reports";
+import Activity from "@/components/admin/Activity";
+import Health from "@/components/admin/Health";
 
 const genPass = () => {
   const a = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"; const v = new Uint32Array(10); crypto.getRandomValues(v);
@@ -37,14 +41,6 @@ export default function MainAdmin() {
     fetch("/api/payments/status").then(x => x.json()).then(setSt).catch(() => {});
   }, []);
   useEffect(() => { if (sel) loadD(sel); else setD(null); }, [sel]);
-  useEffect(() => {
-    if (tab !== "users") return;
-    const t = setTimeout(async () => {
-      const { data, error } = await supabase.rpc("admin_users", { p_college: uc || null, p_search: q || null, p_limit: 300 });
-      if (error) setErr(error.message); else setUsers(data);
-    }, 250);
-    return () => clearTimeout(t);
-  }, [tab, q, uc]);
 
   async function run(fn: string, args: any, ok: string, after?: () => void) {
     setErr(""); setMsg("");
@@ -77,26 +73,17 @@ export default function MainAdmin() {
       {!sel && <div className="tabs">
         <button className={tab === "colleges" ? "on" : ""} onClick={() => setTab("colleges")}>Colleges</button>
         <button className={tab === "users" ? "on" : ""} onClick={() => setTab("users")}>Users</button>
-        <button className={tab === "refunds" ? "on" : ""} onClick={() => setTab("refunds")}>Refunds</button></div>}
+        <button className={tab === "refunds" ? "on" : ""} onClick={() => setTab("refunds")}>Refunds</button>
+        <button className={tab === "reports" ? "on" : ""} onClick={() => setTab("reports")}>Reports</button>
+        <button className={tab === "activity" ? "on" : ""} onClick={() => setTab("activity")}>Activity</button>
+        <button className={tab === "health" ? "on" : ""} onClick={() => setTab("health")}>Health</button></div>}
 
       {!sel && tab === "refunds" && <Refunds />}
 
-      {!sel && tab === "users" && <>
-        <div className="form">
-          <input placeholder="Search name, email or student ID" value={q} onChange={e => setQ(e.target.value)} style={{ minWidth: 260 }} />
-          <select value={uc} onChange={e => setUc(e.target.value)}>
-            <option value="">All colleges</option>{ov?.colleges.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
-        </div>
-        <div className="mu" style={{ marginBottom: 8 }}>{users ? `${users.total} user${users.total === 1 ? "" : "s"}${users.users.length < users.total ? ` (showing the newest ${users.users.length})` : ""}` : "Loading…"}</div>
-        <div className="card" style={{ overflowX: "auto" }}><table>
-          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>College</th><th>Canteen</th><th>Student ID</th><th>Orders</th><th>Joined</th><th>Last login</th></tr></thead>
-          <tbody>{users?.users.length === 0 && <tr><td className="mu">No users found</td></tr>}
-            {users?.users.map((u: any) => <tr key={u.id}>
-              <td>{u.full_name || "—"}</td><td>{u.email}{!u.confirmed && <span className="badge" style={{ color: "#fbbf24", marginLeft: 6 }}>unconfirmed</span>}</td>
-              <td><span className="badge">{roleLabel(u)}</span></td><td>{u.colleges || "—"}</td><td>{u.canteens || "—"}</td><td>{u.student_id || "—"}</td>
-              <td>{u.orders}</td><td className="mu">{new Date(u.created_at).toLocaleDateString()}</td>
-              <td className="mu">{u.last_sign_in_at ? new Date(u.last_sign_in_at).toLocaleDateString() : "Never"}</td></tr>)}</tbody></table></div>
-      </>}
+      {!sel && tab === "users" && <UsersPanel key={uc} colleges={ov?.colleges || []} initialCollege={uc} />}
+      {!sel && tab === "reports" && <Reports colleges={ov?.colleges || []} />}
+      {!sel && tab === "activity" && <Activity />}
+      {!sel && tab === "health" && <Health />}
 
       {!sel && tab === "colleges" && ov && <>
         <div className="stats">

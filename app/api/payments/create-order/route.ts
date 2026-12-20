@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { userClient, srv, serverSecretConfigured } from "@/lib/payments-db";
+import { userClient, srv, serverSecretConfigured, logError } from "@/lib/payments-db";
 import { razorpayConfigured, createRazorpayOrder } from "@/lib/razorpay";
 
 export async function POST(req: Request) {
@@ -25,6 +25,7 @@ export async function POST(req: Request) {
     if (error) throw new Error(error.message);
     return NextResponse.json({ keyId: process.env.RAZORPAY_KEY_ID, razorpayOrderId: rp.id, amount: paise });
   } catch (e: any) {
+    await logError("create-order", e.message || "Could not start payment", `order ${order.id}`);
     return NextResponse.json({ error: e.message || "Could not start payment" }, { status: e.status === 401 ? 401 : 500 });
   }
 }

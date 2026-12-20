@@ -1,7 +1,7 @@
 export const runtime = "nodejs";
 import crypto from "crypto";
 import { NextResponse } from "next/server";
-import { srv, serverSecretConfigured } from "@/lib/payments-db";
+import { srv, serverSecretConfigured, logError } from "@/lib/payments-db";
 import { pushConfigured, sender } from "@/lib/webpush";
 
 // Called by the database when an order becomes READY. Protected by a shared secret.
@@ -17,7 +17,7 @@ export async function POST(req: Request) {
   const payload = JSON.stringify({ title: String(b.title || "CanteenAI").slice(0, 80), body: String(b.body || "").slice(0, 200), url: String(b.url || "/student"), tag: String(b.tag || "order") });
   for (const s of (subs as any[]) || []) {
     try { await wp.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 900 }); sent++; }
-    catch (e: any) { if (e?.statusCode === 404 || e?.statusCode === 410) await srv("srv_delete_push_sub", { p_endpoint: s.endpoint }); }
+    catch (e: any) { if (e?.statusCode === 404 || e?.statusCode === 410) await srv("srv_delete_push_sub", { p_endpoint: s.endpoint }); else await logError("push", `Alert could not be sent (${e?.statusCode || e?.message || "unknown"})`); }
   }
   return NextResponse.json({ ok: true, sent });
 }

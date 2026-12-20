@@ -17,3 +17,8 @@ export function srv(fn: string, args: Record<string, unknown>) {
   const db = createClient(URL, ANON, { auth: { persistSession: false } });
   return db.rpc(fn, { p_secret: process.env.PAYMENTS_SERVER_SECRET, ...args });
 }
+
+// Records a server-side problem so the main admin can see it on the Health tab. Never throws.
+export async function logError(source: string, message: string, detail?: string) {
+  try { await srv("srv_log_error", { p_source: source, p_message: message, p_detail: detail ?? null }); } catch {}
+}

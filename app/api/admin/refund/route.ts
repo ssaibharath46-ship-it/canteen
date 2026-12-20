@@ -1,6 +1,6 @@
 export const runtime = "nodejs";
 import { NextResponse } from "next/server";
-import { userClient, srv, serverSecretConfigured } from "@/lib/payments-db";
+import { userClient, srv, serverSecretConfigured, logError } from "@/lib/payments-db";
 import { razorpayConfigured } from "@/lib/razorpay";
 
 // Main admin only. Refunds the FULL amount of a paid order through Razorpay, then records it.
@@ -29,9 +29,11 @@ export async function POST(req: Request) {
   if (!res.ok) {
     const desc: string = j?.error?.description || `Refund failed (${res.status})`;
     if (/already.*(fully )?refunded/i.test(desc)) { await srv("srv_mark_refunded", { p_order: orderId, p_refund_id: null }); return NextResponse.json({ ok: true, note: "Already refunded at Razorpay; updated here." }); }
+    await logError("refund", desc, `order ${orderId}`);
     return NextResponse.json({ error: desc }, { status: res.status === 401 ? 401 : 502 });
   }
   const { error } = await srv("srv_mark_refunded", { p_order: orderId, p_refund_id: j.id });
+  await srv("srv_log_admin", { p_actor: u.user.id, p_action: "refund_issued", p_type: "order", p_id: String(orderId), p_label: `₹${(Number(pay.amount_paise) / 100).toLocaleString("en-IN")} refunded`, p_detail: j.id });
   if (error) return NextResponse.json({ error: `Refund sent (${j.id}) but could not be recorded: ${error.message}` }, { status: 500 });
   return NextResponse.json({ ok: true, refund_id: j.id, status: j.status });
 }
