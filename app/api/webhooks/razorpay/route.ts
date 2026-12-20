@@ -19,6 +19,7 @@ export async function POST(req: Request) {
       p_provider_order_id: p?.order_id ?? event?.payload?.order?.entity?.id, p_provider_payment_id: p?.id ?? null,
       p_amount_paise: p?.amount ?? null, p_event_id: eventId,
     });
+    if (error && /unknown payment/i.test(error.message)) return NextResponse.json({ ok: true, ignored: "not an order from this app" }); // e.g. a payment made outside the app: do not make Razorpay retry
     if (error) { await logError("webhook", error.message, `event ${eventId}`); return NextResponse.json({ error: error.message }, { status: 500 }); } // Razorpay will retry
   } else if (event.event === "payment.failed" && p?.order_id) {
     await srv("srv_mark_payment_failed", { p_provider_order_id: p.order_id, p_event_id: eventId });
