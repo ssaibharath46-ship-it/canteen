@@ -7,6 +7,9 @@ import Assistant from "@/components/Assistant";
 import RushBanner from "@/components/RushBanner";
 import VegMark from "@/components/VegMark";
 import EnableAlerts from "@/components/EnableAlerts";
+import MyStats from "@/components/MyStats";
+import { confetti, haptic, chime, soundOn, setSound } from "@/lib/fx";
+import { emojiFor } from "@/lib/emoji";
 
 const PCT: Record<string, number> = { awaiting_payment: 12, placed: 30, accepted: 50, preparing: 75, ready: 100, completed: 100 };
 const STATUS: Record<string, string> = {
@@ -22,14 +25,14 @@ export default function Student() {
   const [cart, setCart] = useState<Record<string, number>>({});
   const [orders, setOrders] = useState<any[]>([]);
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
-  const [payMsg, setPayMsg] = useState(""); const [rush, setRush] = useState<any>(null); const [view, setView] = useState<"menu" | "orders">("menu");
+  const [payMsg, setPayMsg] = useState(""); const [rush, setRush] = useState<any>(null); const [view, setView] = useState<"menu" | "orders" | "me">("menu");
+  const [name, setName] = useState(""); const [favs, setFavs] = useState<Set<string>>(new Set()); const [q, setQ] = useState(""); const [chip, setChip] = useState("all");
+  const [picked, setPicked] = useState(""); const [toast, setToast] = useState<{ text: string; item?: string } | null>(null); const [again, setAgain] = useState<any>(null);
+  const [menuFor, setMenuFor] = useState(""); const [sound, setSoundState] = useState(true); const [hour, setHour] = useState(-1);
 
   const seen = useRef<Record<string, string>>({});
   function alertReady(tok: number) {
-    try {
-      const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
-      [0, 0.25, 0.5].forEach(t => { const o = ctx.createOscillator(); o.frequency.value = 880; o.connect(ctx.destination); o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.15); });
-    } catch {}
+    chime("ready"); haptic([200, 100, 200, 100, 300]); confetti(190);
     try { if ("Notification" in window && Notification.permission === "granted") new Notification("Your food is ready!", { body: `Token #${tok} - please collect it now.` }); } catch {}
   }
   const loadOrders = useCallback(async () => {
@@ -41,7 +44,7 @@ export default function Student() {
     });
     setOrders(list);
   }, []);
-  useEffect(() => { try { if ("Notification" in window && Notification.permission === "default") Notification.requestPermission(); } catch {} }, []);
+  useEffect(() => { try { if ("Notification" in window && Notification.permission === "default") Notification.requestPermission(); } catch {} setSoundState(soundOn()); setHour(new Date().getHours()); }, []);
 
   useEffect(() => {
     (async () => {
@@ -49,6 +52,8 @@ export default function Student() {
       if (!s.session) return r.push("/login");
       const { data: c } = await supabase.from("colleges").select("*").limit(1);
       setCollege(c?.[0]);
+      const { data: pr } = await supabase.from("profiles").select("full_name").limit(1); setName(((pr?.[0]?.full_name as string) || "").split(" ")[0]);
+      const { data: fv } = await supabase.from("favorites").select("menu_item_id"); setFavs(new Set((fv || []).map((x: any) => x.menu_item_id)));
       const { data: cs } = await supabase.from("canteens").select("*").eq("is_active", true);
       setCanteens(cs || []); if (cs?.length) setCanteen(cs[0].id);
       loadOrders();
@@ -59,7 +64,7 @@ export default function Student() {
 
   useEffect(() => {
     if (!canteen) return; setCart({});
-    supabase.rpc("menu_with_offers", { p_canteen: canteen }).then(({ data }) => setMenu(data || []));
+    supabase.rpc("menu_with_offers", { p_canteen: canteen }).then(({ data }) => { setMenu(data || []); setMenuFor(canteen); });
     supabase.rpc("rush_forecast", { p_canteen: canteen }).then(({ data }) => setRush(data || null));
   }, [canteen]);
 
@@ -72,7 +77,7 @@ export default function Student() {
 
   const lines = menu.filter(m => cart[m.id] > 0);
   const total = lines.reduce((t, m) => t + Number(m.effective_price ?? m.price) * cart[m.id], 0);
-  const add = (id: string, d: number) => setCart(c => ({ ...c, [id]: Math.max(0, Math.min(20, (c[id] || 0) + d)) }));
+  const add = (id: string, d: number) => { if (d > 0) haptic(8); setCart(c => ({ ...c, [id]: Math.max(0, Math.min(20, (c[id] || 0) + d)) })); };
 
   async function pay(orderId: string) {
     setPayMsg("");
@@ -91,7 +96,7 @@ export default function Student() {
       key: j.keyId, amount: j.amount, currency: "INR", order_id: j.razorpayOrderId, name: "CanteenAI",
       handler: async (resp: any) => {
         const v = await fetch("/api/payments/verify", { method: "POST", headers, body: JSON.stringify(resp) });
-        if (!v.ok) { const e = await v.json().catch(() => ({})); setPayMsg(e.error || "Payment could not be verified. If money was deducted, contact the canteen."); }
+        if (!v.ok) { const e = await v.json().catch(() => ({})); setPayMsg(e.error || "Payment could not be verified. If money was deducted, contact the canteen."); } else { confetti(); chime("ok"); haptic([30, 40, 30]); }
         loadOrders();
       },
       modal: { ondismiss: () => setPayMsg("Payment cancelled. Your order is held for 15 minutes. Tap Pay now to try again.") },
@@ -118,6 +123,46 @@ export default function Student() {
     if (college?.payments_enabled) pay(orderId as string);
   }
 
+  const shown = menu.filter(m => {
+    const t = q.trim().toLowerCase();
+    if (t && !(m.name.toLowerCase().includes(t) || (m.description || "").toLowerCase().includes(t))) return false;
+    if (chip === "veg") return m.is_veg === true;
+    if (chip === "nonveg") return m.is_veg === false;
+    if (chip === "offers") return !!m.offer_percent;
+    if (chip === "favs") return favs.has(m.id);
+    return true;
+  });
+  async function toggleFav(id: string) {
+    haptic(10);
+    setFavs(f => { const n = new Set(f); n.has(id) ? n.delete(id) : n.add(id); return n; });
+    const { error } = await supabase.rpc("toggle_favorite", { p_item: id });
+    if (error) { setFavs(f => { const n = new Set(f); n.has(id) ? n.delete(id) : n.add(id); return n; }); setToast({ text: "Could not save your favourite. Please try again." }); }
+  }
+  function surprise() {
+    const pool = menu.filter(m => m.is_available);
+    if (!pool.length) { setToast({ text: "Nothing is available right now." }); return; }
+    const m = pool[Math.floor(Math.random() * pool.length)];
+    haptic([15, 30, 15]); setView("menu"); setChip("all"); setQ(""); setPicked(m.id);
+    setToast({ text: `How about ${m.name}? ${emojiFor(m.name)}`, item: m.id });
+    setTimeout(() => document.getElementById("item-" + m.id)?.scrollIntoView({ behavior: "smooth", block: "center" }), 120);
+    setTimeout(() => setPicked(""), 3800);
+  }
+  function orderAgain(o: any) {
+    const items = (o.order_items || []).map((i: any) => ({ id: i.menu_item_id, q: i.quantity }));
+    if (!items.length) return;
+    setAgain({ canteen: o.canteen_id, items });
+    if (o.canteen_id !== canteen) setCanteen(o.canteen_id);
+  }
+  useEffect(() => {
+    if (!again || canteen !== again.canteen || menuFor !== again.canteen || menu.length === 0) return;
+    let added = 0, skipped = 0; const next: Record<string, number> = {};
+    again.items.forEach((it: any) => { const m = menu.find((x: any) => x.id === it.id); if (m && m.is_available) { next[m.id] = Math.min(20, it.q); added++; } else skipped++; });
+    setCart(next); setAgain(null); setView("menu");
+    setToast({ text: added ? `Added ${added} item${added > 1 ? "s" : ""} to your cart${skipped ? ` (${skipped} no longer available)` : ""}.` : "Those items are not available right now." });
+  }, [again, menu, menuFor, canteen]);
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 6500); return () => clearTimeout(t); }, [toast]);
+  const greeting = hour < 0 ? "Hello" : hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+
   const ACTIVE = ["awaiting_payment", "placed", "accepted", "preparing", "ready"];
   const activeCount = orders.filter(o => ACTIVE.includes(o.status)).length;
   const itemCount = lines.reduce((t, m) => t + cart[m.id], 0);
@@ -128,8 +173,13 @@ export default function Student() {
       <Aurora />
       <header>
         <h1>Canteen<span>AI</span> <span className="mu">· {college?.name}</span></h1>
-        <button onClick={async () => { await supabase.auth.signOut(); r.push("/login"); }}>Sign out</button>
+        <span className="hbtns">
+          <button className="iconbtn" aria-label={sound ? "Turn sounds off" : "Turn sounds on"} title="Sounds and vibration" onClick={() => { const v = !sound; setSound(v); setSoundState(v); if (v) chime("ok"); }}>{sound ? "🔊" : "🔇"}</button>
+          <button onClick={async () => { await supabase.auth.signOut(); r.push("/login"); }}>Sign out</button>
+        </span>
       </header>
+
+      <div className="greet rise"><b>{greeting}{name ? `, ${name}` : ""} <span className="wave">👋</span></b><div className="mu">What are we eating today?</div></div>
 
       {orders.filter(o => o.status === "ready").map(o => (
         <div className="card ready" key={"r" + o.id}>
@@ -142,6 +192,7 @@ export default function Student() {
       <div className="tabs">
         <button className={view === "menu" ? "on" : ""} onClick={() => setView("menu")}>Menu</button>
         <button className={view === "orders" ? "on" : ""} onClick={() => setView("orders")}>My orders{activeCount > 0 ? ` (${activeCount})` : ""}</button>
+        <button className={view === "me" ? "on" : ""} onClick={() => setView("me")}>Me ✨</button>
       </div>
       {payMsg && <div className={payMsg === "Order cancelled." ? "ok" : "err"}>{payMsg}</div>}
 
@@ -152,12 +203,20 @@ export default function Student() {
         {cur && <div className={`card status ${cur.is_open === false ? "closed" : "open"}`}>
           <span className="rush-level"><i className="dot" />{cur.is_open === false ? "Closed right now. Orders can't be placed." : cur.busy_minutes ? `Open · pickup in about ${cur.busy_minutes} min` : "Open · taking orders"}</span></div>}
         <RushBanner r={rush} />
+        <div className="searchrow">
+          <input placeholder="🔎 Search food" value={q} onChange={e => setQ(e.target.value)} aria-label="Search food" />
+          <button className="surprise" onClick={surprise}>🎲 Surprise me</button>
+        </div>
+        <div className="chips">{[["all", "All"], ["veg", "🟢 Veg"], ["nonveg", "🔴 Non-veg"], ["offers", "🏷️ Offers"], ["favs", "❤️ Favourites"]].map(([k, l]) =>
+          <button key={k} className={"chip2" + (chip === k ? " on" : "")} onClick={() => setChip(k)}>{l}</button>)}</div>
         <h2>Menu</h2>
+        {menu.length > 0 && shown.length === 0 && <div className="empty">{chip === "favs" ? "No favourites yet. Tap the heart on a dish to save it." : "Nothing matches. Try another filter or search."}</div>}
         {menu.length === 0 && <div className="empty">This canteen has not added any items yet.</div>}
         <div className="grid">
-          {menu.map(m => (
-            <div className={"card item" + (m.is_available ? "" : " off")} key={m.id}>
-              {m.image_url && <img className="dish" src={m.image_url} alt={m.name} loading="lazy" />}
+          {shown.map(m => (
+            <div id={"item-" + m.id} className={"card item" + (m.is_available ? "" : " off") + (picked === m.id ? " picked" : "")} key={m.id}>
+              <button className={"heart" + (favs.has(m.id) ? " on" : "")} aria-label={favs.has(m.id) ? "Remove from favourites" : "Add to favourites"} onClick={() => toggleFav(m.id)}>{favs.has(m.id) ? "❤️" : "🤍"}</button>
+              {m.image_url ? <img className="dish" src={m.image_url} alt={m.name} loading="lazy" /> : <div className="dish ph" aria-hidden="true"><span>{emojiFor(m.name)}</span></div>}
               {m.offer_percent ? <div className="offtag">{m.offer_percent}% OFF{m.offer_ends_at ? ` · until ${new Date(m.offer_ends_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : ""}</div> : null}<b><VegMark v={m.is_veg} />{m.name}</b>{m.description && <div className="mu">{m.description}</div>}
               <div className="row" style={{ marginTop: 14 }}><span>{m.offer_percent ? <><span className="was">₹{m.price}</span><span className="price">₹{m.effective_price}</span></> : <span className="price">₹{m.price}</span>}</span>
                 {m.is_available
@@ -191,8 +250,11 @@ export default function Student() {
               {canCancel(o) && <button onClick={() => cancel(o.id)}>Cancel order</button>}
               {o.status === "awaiting_payment" && <span className="mu">Held for 15 minutes</span>}
             </div>}
+            {o.status !== "awaiting_payment" && o.order_items?.length > 0 && <div className="actions"><button onClick={() => orderAgain(o)}>🔁 Order again</button></div>}
           </div>))}
       </div>}
+      {view === "me" && <div className="swap"><MyStats /></div>}
+      {toast && <div className="toast" role="status"><span>{toast.text}</span>{toast.item && <button className="p" onClick={() => { add(toast.item!, 1); setToast(null); }}>Add it</button>}<button onClick={() => setToast(null)} aria-label="Dismiss">✕</button></div>}
       <Assistant status={cur ? { is_open: cur.is_open !== false, busy_minutes: cur.busy_minutes } : undefined} canteenId={canteen} canteenName={canteens.find(c => c.id === canteen)?.name || "the canteen"} menu={menu} rush={rush} orders={orders}
         onAdd={(id) => { add(id, 1); setView("menu"); }} />
     </div>
