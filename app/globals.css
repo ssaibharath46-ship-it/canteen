@@ -254,3 +254,14 @@ body,.card,button,select,input,.glass{transition:background-color .4s,border-col
 .bdg.on{opacity:1;border:1px solid rgba(var(--gr),.5);background:linear-gradient(180deg,rgba(var(--gr),.16),rgba(var(--gr),.04));animation:cardIn .5s both}.bdg.on span{animation:bob 3s ease-in-out infinite}
 @media(max-width:640px){.toast{bottom:170px;border-radius:20px}.themepick{bottom:112px}.profile{justify-content:center;text-align:center}.pills{justify-content:center}}
 @media(prefers-reduced-motion:reduce){.greet .wave,.dish.ph span,.item.picked,.lvl-emoji,.bdg.on,.bdg.on span,.heart.on,.toast{animation:none!important}}
+
+/* ===== App-like feel (installed app on phones) ===== */
+html{-webkit-text-size-adjust:100%}
+body{-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
+button,.chip2,.tabs button{touch-action:manipulation;-webkit-user-select:none;user-select:none}
+header{padding-top:calc(14px + env(safe-area-inset-top))!important;margin-top:calc(-16px - env(safe-area-inset-top))!important}
+.wrap{padding-left:max(20px,env(safe-area-inset-left));padding-right:max(20px,env(safe-area-inset-right));padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+.cartbar{bottom:calc(12px + env(safe-area-inset-bottom))}.ai-fab{bottom:calc(92px + env(safe-area-inset-bottom))}.themepick{bottom:calc(104px + env(safe-area-inset-bottom))}
+.toast{bottom:calc(150px + env(safe-area-inset-bottom))}
+.lp-install{margin-top:14px}.inst{margin-top:14px}
+@media(max-width:640px){header{margin-top:calc(-14px - env(safe-area-inset-top))!important}.ai-fab{bottom:calc(104px + env(safe-area-inset-bottom))}.themepick{bottom:calc(112px + env(safe-area-inset-bottom))}.toast{bottom:calc(170px + env(safe-area-inset-bottom))}}

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Shell from "@/components/Shell";
 import Reveal from "@/components/Reveal";
+import InstallApp from "@/components/InstallApp";
 import { BUSINESS } from "@/lib/business";
 
 const services = [
@@ -34,6 +35,7 @@ export default function Home() {
             <Link href="/login#signup"><button className="p glow" style={{ padding: "14px 26px", fontSize: 16 }}>Student sign up</button></Link>
             <Link href="/login"><button className="ghost" style={{ padding: "14px 26px", fontSize: 16 }}>Log in</button></Link>
           </div>
+          <InstallApp className="lp-install" />
         </div>
 
         <div className="lp-stage rise" style={{ animationDelay: ".15s" }} aria-hidden="true">

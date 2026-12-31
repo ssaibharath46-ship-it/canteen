@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
+import InstallApp from "@/components/InstallApp";
 
 export default function Login() {
   const r = useRouter();
@@ -82,6 +83,7 @@ export default function Login() {
           {mode === "in" && <button type="button" className="linkbtn" onClick={() => go("reset")}>Forgot password?</button>}
           <button type="button" onClick={() => go(mode === "in" ? "up" : "in")}>{mode === "in" ? "New student? Sign up" : mode === "up" ? "Have an account? Sign in" : "Back to sign in"}</button>
         </form>
+        <InstallApp className="inst" />
         <Link href="/" className="backlink">← Back to home</Link>
       </div>
     </div>
