@@ -265,3 +265,9 @@ header{padding-top:calc(14px + env(safe-area-inset-top))!important;margin-top:ca
 .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
 .lp-install{margin-top:14px}.inst{margin-top:14px}
 @media(max-width:640px){header{margin-top:calc(-14px - env(safe-area-inset-top))!important}.ai-fab{bottom:calc(104px + env(safe-area-inset-bottom))}.themepick{bottom:calc(112px + env(safe-area-inset-bottom))}.toast{bottom:calc(170px + env(safe-area-inset-bottom))}}
+
+/* ===== Offline ===== */
+.netbar{position:fixed;top:0;left:0;right:0;z-index:100;padding:calc(9px + env(safe-area-inset-top)) 16px 9px;text-align:center;font-size:13px;font-weight:600;animation:dropIn .35s cubic-bezier(.2,.8,.2,1) both}
+.netbar.off{background:#3a2a05;color:#fde68a;border-bottom:1px solid rgba(251,191,36,.5)}.netbar.ok{background:#06301f;color:#86efac;border-bottom:1px solid rgba(52,211,153,.5)}
+@keyframes dropIn{from{transform:translateY(-100%)}to{transform:none}}
+.offnote{margin:0 0 var(--s3);border-color:rgba(251,191,36,.4);font-size:14px}

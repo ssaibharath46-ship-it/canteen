@@ -10,6 +10,7 @@ import EnableAlerts from "@/components/EnableAlerts";
 import MyStats from "@/components/MyStats";
 import { confetti, haptic, chime, soundOn, setSound } from "@/lib/fx";
 import { emojiFor } from "@/lib/emoji";
+import { cacheGet, cacheSet, claimCache, clearCache, fresh, useOnline, ago } from "@/lib/offline";
 
 const PCT: Record<string, number> = { awaiting_payment: 12, placed: 30, accepted: 50, preparing: 75, ready: 100, completed: 100 };
 const STATUS: Record<string, string> = {
@@ -18,6 +19,7 @@ const STATUS: Record<string, string> = {
 };
 export default function Student() {
   const r = useRouter();
+  const online = useOnline(); const [ready, setReady] = useState(false);
   const [college, setCollege] = useState<any>(null);
   const [canteens, setCanteens] = useState<any[]>([]);
   const [canteen, setCanteen] = useState("");
@@ -36,40 +38,60 @@ export default function Student() {
     try { if ("Notification" in window && Notification.permission === "granted") new Notification("Your food is ready!", { body: `Token #${tok} - please collect it now.` }); } catch {}
   }
   const loadOrders = useCallback(async () => {
-    const { data } = await supabase.from("orders").select("*, order_items(*), canteens(name)").order("created_at", { ascending: false }).limit(10);
+    let data: any[] | null = null;
+    try { const res = await supabase.from("orders").select("*, order_items(*), canteens(name)").order("created_at", { ascending: false }).limit(10); if (res.error) return; data = res.data; } catch { return; }
     const list = data || [];
     list.forEach((o: any) => {
       if (seen.current[o.id] && seen.current[o.id] !== "ready" && o.status === "ready") alertReady(o.token_number);
       seen.current[o.id] = o.status;
     });
-    setOrders(list);
+    setOrders(list); cacheSet("orders", list);
   }, []);
   useEffect(() => { try { if ("Notification" in window && Notification.permission === "default") Notification.requestPermission(); } catch {} setSoundState(soundOn()); setHour(new Date().getHours()); }, []);
 
+  const refreshAll = useCallback(async () => {
+    await Promise.all([
+      fresh<any[]>("college", supabase.from("colleges").select("*").limit(1), d => setCollege(d[0])),
+      fresh<any[]>("name", supabase.from("profiles").select("full_name").limit(1), d => setName(((d[0]?.full_name as string) || "").split(" ")[0])),
+      fresh<any[]>("favs", supabase.from("favorites").select("menu_item_id"), d => setFavs(new Set(d.map((x: any) => x.menu_item_id)))),
+      fresh<any[]>("canteens", supabase.from("canteens").select("*").eq("is_active", true), d => { setCanteens(d); setCanteen(prev => prev || d[0]?.id || ""); }),
+      loadOrders(),
+    ]);
+  }, [loadOrders]);
+
   useEffect(() => {
     (async () => {
-      const { data: s } = await supabase.auth.getSession();
-      if (!s.session) return r.push("/login");
-      const { data: c } = await supabase.from("colleges").select("*").limit(1);
-      setCollege(c?.[0]);
-      const { data: pr } = await supabase.from("profiles").select("full_name").limit(1); setName(((pr?.[0]?.full_name as string) || "").split(" ")[0]);
-      const { data: fv } = await supabase.from("favorites").select("menu_item_id"); setFavs(new Set((fv || []).map((x: any) => x.menu_item_id)));
-      const { data: cs } = await supabase.from("canteens").select("*").eq("is_active", true);
-      setCanteens(cs || []); if (cs?.length) setCanteen(cs[0].id);
-      loadOrders();
+      let uid: string | undefined;
+      try { const { data: s } = await supabase.auth.getSession(); uid = s.session?.user.id; } catch {}
+      if (!uid && navigator.onLine) return r.push("/login");
+      if (uid) claimCache(uid);
+      // 1) show what was saved last time straight away (works with no internet)
+      const cc = cacheGet<any[]>("college"); if (cc) setCollege(cc.v[0]);
+      const cn = cacheGet<any[]>("name"); if (cn) setName(((cn.v[0]?.full_name as string) || "").split(" ")[0]);
+      const cf = cacheGet<any[]>("favs"); if (cf) setFavs(new Set(cf.v.map((x: any) => x.menu_item_id)));
+      const ccs = cacheGet<any[]>("canteens"); if (ccs?.v.length) { setCanteens(ccs.v); setCanteen(prev => prev || ccs.v[0].id); }
+      const co = cacheGet<any[]>("orders"); if (co) setOrders(co.v);
+      setReady(true);
     })();
     const ch = supabase.channel("my-orders").on("postgres_changes", { event: "*", schema: "public", table: "orders" }, loadOrders).subscribe();
     return () => { supabase.removeChannel(ch); };
   }, []);
 
-  useEffect(() => {
-    if (!canteen) return; setCart({});
-    supabase.rpc("menu_with_offers", { p_canteen: canteen }).then(({ data }) => { setMenu(data || []); setMenuFor(canteen); });
-    supabase.rpc("rush_forecast", { p_canteen: canteen }).then(({ data }) => setRush(data || null));
-  }, [canteen]);
+  useEffect(() => { if (ready && online) refreshAll(); }, [ready, online, refreshAll]);
 
   useEffect(() => {
-    const t = setInterval(async () => { const { data } = await supabase.from("canteens").select("*").eq("is_active", true); if (data) setCanteens(data); }, 30000);
+    if (!canteen) return; setCart({});
+    const cm = cacheGet<any[]>("menu:" + canteen); if (cm) { setMenu(cm.v); setMenuFor(canteen); }
+    const cr = cacheGet<any>("rush:" + canteen); setRush(cr ? cr.v : null);
+  }, [canteen]);
+  useEffect(() => {
+    if (!canteen || !online) return;
+    fresh<any[]>("menu:" + canteen, supabase.rpc("menu_with_offers", { p_canteen: canteen }), d => { setMenu(d); setMenuFor(canteen); });
+    fresh<any>("rush:" + canteen, supabase.rpc("rush_forecast", { p_canteen: canteen }), d => setRush(d));
+  }, [canteen, online]);
+
+  useEffect(() => {
+    const t = setInterval(async () => { if (!navigator.onLine) return; const { data } = await supabase.from("canteens").select("*").eq("is_active", true); if (data) { setCanteens(data); cacheSet("canteens", data); } }, 30000);
     return () => clearInterval(t);
   }, []);
   const cur = canteens.find(c => c.id === canteen);
@@ -136,7 +158,7 @@ export default function Student() {
     haptic(10);
     setFavs(f => { const n = new Set(f); n.has(id) ? n.delete(id) : n.add(id); return n; });
     const { error } = await supabase.rpc("toggle_favorite", { p_item: id });
-    if (error) { setFavs(f => { const n = new Set(f); n.has(id) ? n.delete(id) : n.add(id); return n; }); setToast({ text: "Could not save your favourite. Please try again." }); }
+    if (error) { setFavs(f => { const n = new Set(f); n.has(id) ? n.delete(id) : n.add(id); return n; }); setToast({ text: navigator.onLine ? "Could not save your favourite. Please try again." : "You are offline. Favourites need internet." }); }
   }
   function surprise() {
     const pool = menu.filter(m => m.is_available);
@@ -175,7 +197,7 @@ export default function Student() {
         <h1>Canteen<span>AI</span> <span className="mu">· {college?.name}</span></h1>
         <span className="hbtns">
           <button className="iconbtn" aria-label={sound ? "Turn sounds off" : "Turn sounds on"} title="Sounds and vibration" onClick={() => { const v = !sound; setSound(v); setSoundState(v); if (v) chime("ok"); }}>{sound ? "🔊" : "🔇"}</button>
-          <button onClick={async () => { await supabase.auth.signOut(); r.push("/login"); }}>Sign out</button>
+          <button onClick={async () => { clearCache(); await supabase.auth.signOut(); r.push("/login"); }}>Sign out</button>
         </span>
       </header>
 
@@ -188,6 +210,7 @@ export default function Student() {
           {o.order_items?.map((i: any) => <div className="mu" key={i.id}>{i.item_name} × {i.quantity}</div>)}
         </div>))}
 
+      {!online && <div className="card offnote">📡 You are viewing saved information{cacheGet("orders") ? ` (orders saved ${ago(cacheGet("orders")!.t)})` : ""}. <b>Your token numbers still work: just show them at the counter.</b> Menu prices and availability may have changed.</div>}
       <EnableAlerts />
       <div className="tabs">
         <button className={view === "menu" ? "on" : ""} onClick={() => setView("menu")}>Menu</button>
@@ -230,8 +253,8 @@ export default function Student() {
             <div className="row"><b>{itemCount} item{itemCount > 1 ? "s" : ""}</b><b className="price">₹{total}</b></div>
             <div className="mu" style={{ margin: "0 0 10px" }}>{lines.map(m => `${m.name} × ${cart[m.id]}`).join(", ")}</div>
             {err && <div className="err">{err}</div>}
-            <button className="p" style={{ width: "100%" }} disabled={busy || closed} onClick={checkout}>
-              {closed ? "Canteen is closed" : busy ? "Placing order…" : college?.payments_enabled ? "Place order and pay" : "Place order (pay at counter)"}</button>
+            <button className="p" style={{ width: "100%" }} disabled={busy || closed || !online} onClick={checkout}>
+              {!online ? "Needs internet to order" : closed ? "Canteen is closed" : busy ? "Placing order…" : college?.payments_enabled ? "Place order and pay" : "Place order (pay at counter)"}</button>
             <div className="mu" style={{ marginTop: 8, textAlign: "center" }}>The final price is confirmed when you order. You can cancel before you pay.</div>
           </div>)}
       </div>}
@@ -246,8 +269,8 @@ export default function Student() {
             {o.order_items?.map((i: any) => <div className="mu" key={i.id}>{i.item_name} × {i.quantity}</div>)}
             <div className="row" style={{ marginTop: 10 }}><span className="mu">{new Date(o.created_at).toLocaleString()}</span><b className="price">₹{o.total}</b></div>
             {(o.status === "awaiting_payment" || canCancel(o)) && <div className="actions">
-              {o.status === "awaiting_payment" && <button className="p" onClick={() => pay(o.id)}>Pay now</button>}
-              {canCancel(o) && <button onClick={() => cancel(o.id)}>Cancel order</button>}
+              {o.status === "awaiting_payment" && <button className="p" disabled={!online} onClick={() => pay(o.id)}>{online ? "Pay now" : "Needs internet"}</button>}
+              {canCancel(o) && <button disabled={!online} onClick={() => cancel(o.id)}>Cancel order</button>}
               {o.status === "awaiting_payment" && <span className="mu">Held for 15 minutes</span>}
             </div>}
             {o.status !== "awaiting_payment" && o.order_items?.length > 0 && <div className="actions"><button onClick={() => orderAgain(o)}>🔁 Order again</button></div>}

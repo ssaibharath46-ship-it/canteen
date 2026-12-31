@@ -56,7 +56,7 @@ export default function Staff() {
   }, []);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => { if (!data.session) r.push("/login"); else load(); });
+    supabase.auth.getSession().then(({ data }) => { if (!data.session) { if (navigator.onLine) r.push("/login"); } else load(); });
     const ch = supabase.channel("kitchen").on("postgres_changes", { event: "*", schema: "public", table: "orders" }, load).subscribe();
     const t = setInterval(load, 15000);
     return () => { supabase.removeChannel(ch); clearInterval(t); };

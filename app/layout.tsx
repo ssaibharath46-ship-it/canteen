@@ -2,6 +2,7 @@ import "./globals.css";
 import type { Viewport } from "next";
 import ThemePicker from "@/components/ThemePicker";
 import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
+import OfflineBanner from "@/components/OfflineBanner";
 export const metadata = {
   title: "CanteenAI", description: "Pre-order your college canteen food online and collect it with a token. Pick-up only.",
   icons: { icon: "/icon-192.png", apple: "/apple-touch-icon.png" },
@@ -16,6 +17,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {children}
         <ThemePicker />
         <ServiceWorkerRegister />
+        <OfflineBanner />
       </body>
     </html>
   );

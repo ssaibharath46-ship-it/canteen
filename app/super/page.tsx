@@ -34,7 +34,7 @@ export default function MainAdmin() {
   }, []);
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data }) => {
-      if (!data.session) return r.push("/login");
+      if (!data.session) { if (navigator.onLine) r.push("/login"); return; }
       const { data: ok } = await supabase.rpc("is_platform_admin"); if (!ok) return r.push("/login");
       loadOv();
     });

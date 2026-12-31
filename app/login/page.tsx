@@ -29,7 +29,9 @@ export default function Login() {
   useEffect(() => { supabase.auth.getSession().then(({ data }) => { if (data.session) route(); }); }, []);
 
   async function submit(e: React.FormEvent) {
-    e.preventDefault(); setBusy(true); setErr(""); setInfo("");
+    e.preventDefault(); setErr(""); setInfo("");
+    if (!navigator.onLine) return setErr("You are offline. Connect to the internet to continue.");
+    setBusy(true);
     if (mode === "reset") {
       const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/reset-password` });
       setBusy(false);
